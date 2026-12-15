@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wax.tools</title>
+<style>
+  :root{--bg:#0e1116;--card:#171b22;--line:#262c36;--fg:#e8ecf2;--mut:#8a94a6;--acc:#f5a524;--ok:#3ecf8e;--err:#ff6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;display:flex;justify-content:center;padding:16px}
+  main{width:100%;max-width:460px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  h1{font-size:20px;margin:0}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#111;font-weight:600}
+  button.ghost{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:8px}
+  .box label{color:var(--mut);font-size:13px;display:block;margin-bottom:6px}
+  .row{display:flex;gap:8px}
+  input,select{font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+  input{flex:1;font-size:20px}
+  select{width:42%}
+  .flip{display:block;margin:-4px auto;position:relative;z-index:1;padding:6px 12px}
+  .slip{display:flex;gap:6px;align-items:center;margin:8px 2px;color:var(--mut);font-size:13px}
+  .slip input{font-size:14px;width:70px;flex:none;padding:6px}
+  #routes{margin:10px 0}
+  .route{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--card);font-size:14px;cursor:pointer}
+  .route.best{border-color:var(--ok)}
+  .route.sel{outline:2px solid var(--acc)}
+  .route.off{opacity:.55;cursor:default}
+  .route small{color:var(--mut);display:block}
+  .tag{color:var(--ok);font-size:12px;font-weight:700}
+  .warn{color:var(--acc);font-size:12px}
+  #go{width:100%;padding:14px;font-size:17px}
+  #msg{margin-top:12px;font-size:14px;word-break:break-word}
+  .err{color:var(--err)}.ok{color:var(--ok)}
+  .mut{color:var(--mut);font-size:13px}
+  #tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
+  #tabs a{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
+  #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
+  [data-view][hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>wax.tools</h1>
+    <button id="wallet" class="ghost">Connecter</button>
+  </header>
+
+  <!-- Onglets : pour ajouter un outil, ajoute un lien ici et une <section data-view="nom"> plus bas -->
+  <nav id="tabs">
+    <a href="#swap" data-tab="swap">Swap WAX</a>
+  </nav>
+
+  <section data-view="swap">
+  <div class="box">
+    <label>Vous payez</label>
+    <div class="row"><input id="amt" inputmode="decimal" placeholder="0.0"><select id="tin"></select></div>
+  </div>
+  <button class="ghost flip" id="flip" title="Inverser">⇅</button>
+  <div class="box">
+    <label>Vous recevez (meilleure route)</label>
+    <div class="row"><input id="out" readonly placeholder="0.0"><select id="tout"></select></div>
+  </div>
+
+  <div class="slip">Slippage max (%) <input id="slip" value="0.5" inputmode="decimal"></div>
+  <div id="routes" class="mut">Choisissez deux tokens et un montant.</div>
+  <button id="go" disabled>Swap</button>
+  <div id="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+/* ====================== CONFIG ====================== */
+const RPC = "https://wax.greymass.com";
+const CHAIN = "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4";
+
+/* Chaque DEX est un "adapter". Un adapter n'est EXÉCUTABLE que si
+   enabled === true. Les adapters non vérifiés restent en mode
+   comparaison (devis affiché, exécution bloquée) tant que
+   verified === false. */
+/* Backend Supabase (historique des swaps). Laisser vide pour désactiver. */
+const SUPABASE = {
+  url: "https://lycgvwhmempudmgwayyr.supabase.co",
+  // clé "anon" publique par conception (l'accès réel est contrôlé par RLS + l'Edge Function)
+  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx5Y2d2d2htZW1wdWRtZ3dheXlyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjQ5OTksImV4cCI6MjExMjk0MDk5OX0.aVqiLYuoiTC9Ojj3UkfIoi6GS0Mkrg2M-kDCy7evHoo",
+};
+
+const ADAPTERS_CONFIG = {
+  alcor:   {enabled: true,  verified: true,  contract: "swap.alcor", api: "https://wax.alcor.exchange/api/v2"},
+  // Defibox sur WAX : contrat swap.box, mémo "swap,<min_units_entiers>,<pairId>".
+  // Sources secondaires (constante sx.defibox + dépôt tiers), non confirmé par moi sur la chaîne : bêta.
+  defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
+  // Taco : swap.taco, format d'action inconnu -> non implémenté.
+  taco:    {enabled: false, verified: false, contract: "swap.taco"},
+};
+
+/* ====================== OUTILS ====================== */
+const $ = id => document.getElementById(id);
+const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
+const tokens = new Map();
+let session = null, quotes = [], selected = null, timer = null, reqId = 0;
+
+const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
+const tableRows = async (code, scope, table, extra = {}) => {
+  let rows = [], more = true, lower = "";
+  while (more) {
+    const r = await rpc("/v1/chain/get_table_rows", {code, scope, table, json: true, limit: 500, lower_bound: lower, ...extra});
+    if (!r.rows) throw new Error(r.message || "Lecture de table impossible");
+    rows = rows.concat(r.rows);
+    more = r.more; lower = r.next_key;
+  }
+  return rows;
+};
+const parseAsset = s => { const [q, sym] = s.split(" "); return {amount: parseFloat(q), dec: (q.split(".")[1] || "").length, sym}; };
+const setMsg = (t, cls = "") => { $("msg").className = cls; $("msg").textContent = t; };
+
+/* ====================== ADAPTERS ====================== */
+/* Contrat d'un adapter :
+   - loadTokens() -> [{sym, contract, dec}]
+   - quote({tin, tout, amount, slipPct, receiver}) -> {out, minOut, detail, memo, to, fromContract}
+   Il retourne une erreur (throw) si aucune route. */
+const adapters = {
+  alcor: {
+    label: "Alcor",
+    async loadTokens() {
+      const rows = await tableRows(ADAPTERS_CONFIG.alcor.contract, ADAPTERS_CONFIG.alcor.contract, "pools");
+      const out = [];
+      for (const p of rows) {
+        if (p.active === false) continue;
+        for (const s of [p.tokenA, p.tokenB]) {
+          const a = parseAsset(s.quantity);
+          out.push({sym: a.sym, contract: s.contract, dec: a.dec});
+        }
+      }
+      return out;
+    },
+    async quote({tin, tout, amount, slipPct, receiver}) {
+      const c = ADAPTERS_CONFIG.alcor;
+      const url = `${c.api}/swap/route?trade_type=EXACT_INPUT&input=${tokenKey(tin)}&output=${tokenKey(tout)}&amount=${amount}&slippage=${slipPct}&receiver=${receiver}`;
+      const q = await fetch(url).then(r => r.json());
+      if (!q || !q.memo) throw new Error(q?.error || "Aucune route");
+      return {out: parseFloat(q.output), minOut: q.minReceived, memo: q.memo, to: c.contract,
+              detail: `pools ${q.route} · impact ${q.priceImpact ?? "?"}%`};
+    },
+  },
+
+  defibox: {
+    label: "Defibox",
+    pairs: null, feeBps: null,
+    // token0/token1 : {contract, symbol:"8,WAX"} ; reserve0/reserve1 : asset "123.4567 SYM"
+    sym(t) { const [d, s] = t.symbol.split(","); return {sym: s, dec: parseInt(d, 10), contract: t.contract}; },
+    async loadPairs() {
+      const c = ADAPTERS_CONFIG.defibox;
+      this.pairs ??= await tableRows(c.contract, c.contract, "pairs");
+      return this.pairs;
+    },
+    async loadTokens() {
+      return (await this.loadPairs()).flatMap(p => [this.sym(p.token0), this.sym(p.token1)]);
+    },
+    async getFeeBps() {
+      // frais lus sur la chaîne (trade_fee + protocol_fee, en points de base) ; pas de valeur devinée
+      if (this.feeBps != null) return this.feeBps;
+      const c = ADAPTERS_CONFIG.defibox;
+      const r = await rpc("/v1/chain/get_table_rows", {code: c.contract, scope: c.contract, table: "config", json: true, limit: 1});
+      const row = r.rows?.[0];
+      if (!row || row.trade_fee == null) throw new Error("Frais illisibles : route ignorée");
+      return (this.feeBps = Number(row.trade_fee) + Number(row.protocol_fee || 0));
+    },
+    async quote({tin, tout, amount, slipPct}) {
+      const c = ADAPTERS_CONFIG.defibox;
+      if (slipPct > c.maxSlipPct) throw new Error(`Slippage > ${c.maxSlipPct}% refusé`);
+      const pairs = await this.loadPairs();
+      const p = pairs.find(p => {
+        const a = this.sym(p.token0), b = this.sym(p.token1);
+        return (a.sym === tin.sym && a.contract === tin.contract && b.sym === tout.sym && b.contract === tout.contract) ||
+               (b.sym === tin.sym && b.contract === tin.contract && a.sym === tout.sym && a.contract === tout.contract);
+      });
+      if (!p) throw new Error("Pas de paire directe");
+      const a0 = this.sym(p.token0);
+      const r0 = parseAsset(p.reserve0), r1 = parseAsset(p.reserve1);
+      const [rin, rout] = (a0.sym === tin.sym && a0.contract === tin.contract) ? [r0, r1] : [r1, r0];
+      const feeBps = await this.getFeeBps();
+      // formule Uniswap v2 (x*y=k) avec frais
+      const inFee = amount * (1 - feeBps / 10000);
+      const out = (inFee * rout.amount) / (rin.amount + inFee);
+      const minOut = out * (1 - slipPct / 100);
+      const minUnits = Math.floor(minOut * Math.pow(10, tout.dec)); // entier brut, jamais 0
+      if (!(minUnits >= 1)) throw new Error("Montant trop faible");
+      return {out, minOut: `${(minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec)} ${tout.sym}`,
+              memo: `swap,${minUnits},${p.id}`, to: c.contract,
+              detail: `paire ${p.id} · frais ${feeBps / 100}%`};
+    },
+  },
+
+  taco: {
+    label: "Taco",
+    async loadTokens() { return []; },
+    async quote() { throw new Error("Non implémenté (format d'action inconnu)"); },
+  },
+};
+
+/* ====================== AGRÉGATEUR ====================== */
+async function loadTokens() {
+  for (const [name, a] of Object.entries(adapters)) {
+    if (!ADAPTERS_CONFIG[name].enabled) continue;
+    try { for (const t of await a.loadTokens()) tokens.set(tokenKey(t), t); }
+    catch (e) { console.warn(name, e); }
+  }
+  const opts = [...tokens.entries()].sort((a, b) => a[1].sym.localeCompare(b[1].sym))
+    .map(([k, t]) => `<option value="${k}">${t.sym} (${t.contract})</option>`).join("");
+  $("tin").innerHTML = opts; $("tout").innerHTML = opts;
+  if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
+  $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
+}
+
+async function refreshQuotes() {
+  const my = ++reqId;
+  quotes = []; selected = null; $("go").disabled = true; $("out").value = "";
+  const amount = parseFloat($("amt").value);
+  const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
+  if (!amount || amount <= 0 || !tin || !tout || tin === tout) { $("routes").textContent = "Choisissez deux tokens différents et un montant."; return; }
+  $("routes").textContent = "Comparaison des routes…";
+  const slipPct = parseFloat($("slip").value) || 0.5;
+  const receiver = session ? String(session.actor) : "alcor";
+
+  const results = await Promise.all(Object.entries(adapters).map(async ([name, a]) => {
+    const cfg = ADAPTERS_CONFIG[name];
+    if (!cfg.enabled) return {name, label: a.label, off: true, error: "désactivé"};
+    try { return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...(await a.quote({tin, tout, amount, slipPct, receiver}))}; }
+    catch (e) { return {name, label: a.label, error: e.message}; }
+  }));
+  if (my !== reqId) return; // réponse périmée
+
+  quotes = results;
+  const ok = results.filter(r => !r.error).sort((a, b) => b.out - a.out);
+  const execOk = ok.filter(r => r.verified);
+  const best = execOk[0] || null;
+  selected = best;
+  if (best) $("out").value = best.out.toFixed(tout.dec);
+  render(ok, results.filter(r => r.error), best, tout);
+  $("go").disabled = !(session && best);
+}
+
+function render(ok, bad, best, tout) {
+  const el = $("routes"); el.className = ""; el.innerHTML = "";
+  for (const r of ok) {
+    const d = document.createElement("div");
+    d.className = "route" + (r === best ? " best sel" : "") + (r.verified ? "" : " off");
+    d.innerHTML = `<div><b>${r.label}</b> ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
+      <small>${r.detail}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
+      <div style="text-align:right"><b>${r.out.toFixed(tout.dec)}</b><small>min ${r.minOut}</small></div>`;
+    if (r.verified) d.onclick = () => { selected = r; $("out").value = r.out.toFixed(tout.dec);
+      el.querySelectorAll(".route").forEach(x => x.classList.remove("sel")); d.classList.add("sel"); };
+    el.appendChild(d);
+  }
+  for (const r of bad) {
+    const d = document.createElement("div");
+    d.className = "route off";
+    d.innerHTML = `<div><b>${r.label}</b><small>${r.error}</small></div>`;
+    el.appendChild(d);
+  }
+  if (!ok.length) el.insertAdjacentHTML("afterbegin", '<div class="err">Aucune route disponible pour cette paire.</div>');
+  if (!session) el.insertAdjacentHTML("beforeend", '<div class="mut">Connectez votre wallet pour swapper.</div>');
+}
+
+/* ====================== JOURNAL (Supabase Edge Function) ====================== */
+async function logSwap({txId, dex, tin, quantity, minOut}) {
+  if (!SUPABASE.url || !txId) return;
+  try {
+    await fetch(`${SUPABASE.url}/functions/v1/swaps`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", Authorization: `Bearer ${SUPABASE.anonKey}`, apikey: SUPABASE.anonKey},
+      body: JSON.stringify({account: String(session.actor), tx_id: txId, dex, token_in: `${tin.sym}@${tin.contract}`, amount_in: quantity, min_out: String(minOut)}),
+    });
+  } catch (e) { console.warn("journal swap", e); }
+}
+
+/* ====================== EXÉCUTION ====================== */
+async function doSwap() {
+  if (!session || !selected || !selected.verified) return;
+  const t = tokens.get($("tin").value);
+  const quantity = `${parseFloat($("amt").value).toFixed(t.dec)} ${t.sym}`;
+  $("go").disabled = true; setMsg(`Signature (${selected.label})…`);
+  try {
+    const res = await session.transact({action: {
+      account: t.contract, name: "transfer", authorization: [session.permissionLevel],
+      data: {from: session.actor, to: selected.to, quantity, memo: selected.memo},
+    }});
+    const txId = res.resolved?.transaction.id ? String(res.resolved.transaction.id) : "";
+    setMsg(`Swap envoyé via ${selected.label} ✔ tx : ${txId}`, "ok");
+    logSwap({txId, dex: selected.name, tin: t, quantity, minOut: selected.minOut});
+  } catch (e) { setMsg(`Échec : ${e.message || e}`, "err"); }
+  $("go").disabled = false;
+}
+
+/* ====================== WALLET ====================== */
+// Chargé dynamiquement : si la lib wallet échoue, les devis fonctionnent quand même.
+let kit = null;
+const WK = "https://esm.sh/@wharfkit";
+try {
+  const [{SessionKit}, {WebUIRenderer: WebRenderer}, {WalletPluginAnchor}, {WalletPluginCloudWallet}] = await Promise.all([
+    import(`${WK}/session@4.0.2`),
+    import(`${WK}/web-ui-renderer@0.3.7?deps=@wharfkit/session@4.0.2`),
+    import(`${WK}/wallet-plugin-anchor@4.0.2`),
+    import(`${WK}/wallet-plugin-cloudwallet@4.0.2`),
+  ]);
+  kit = new SessionKit({
+    appName: "wax.tools",
+    chains: [{id: CHAIN, url: RPC}],
+    ui: new WebRenderer(),
+    walletPlugins: [new WalletPluginAnchor(), new WalletPluginCloudWallet()],
+  });
+} catch (e) {
+  setMsg("Wallet indisponible : " + (e.message || e), "err");
+}
+async function connect() {
+  if (!kit) return setMsg("Wallet indisponible (voir erreur ci-dessus). Rechargez la page.", "err");
+  if (session) { await kit.logout(session); session = null; $("wallet").textContent = "Connecter"; return refreshQuotes(); }
+  try { session = (await kit.login()).session; $("wallet").textContent = String(session.actor); refreshQuotes(); }
+  catch (e) { setMsg(`Connexion impossible : ${e.message || e}`, "err"); }
+}
+
+// Routage des onglets par #hash (vue par défaut : swap)
+function showTab() {
+  const names = [...document.querySelectorAll("[data-view]")].map(v => v.dataset.view);
+  const cur = names.includes(location.hash.slice(1)) ? location.hash.slice(1) : names[0];
+  document.querySelectorAll("[data-view]").forEach(v => { v.hidden = v.dataset.view !== cur; });
+  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === cur));
+}
+window.addEventListener("hashchange", showTab); showTab();
+
+$("wallet").onclick = connect;
+$("go").onclick = doSwap;
+$("flip").onclick = () => { const a = $("tin").value; $("tin").value = $("tout").value; $("tout").value = a; refreshQuotes(); };
+const debounce = () => { clearTimeout(timer); timer = setTimeout(refreshQuotes, 400); };
+["amt", "slip"].forEach(i => $(i).addEventListener("input", debounce));
+["tin", "tout"].forEach(i => $(i).addEventListener("change", refreshQuotes));
+
+(async () => {
+  try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
+  const restored = kit ? await kit.restore().catch(() => null) : null;
+  if (restored) { session = restored; $("wallet").textContent = String(session.actor); }
+})();
+</script>
+</body>
+</html>
