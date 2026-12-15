@@ -100,7 +100,7 @@ const ADAPTERS_CONFIG = {
 const $ = id => document.getElementById(id);
 const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
 const tokens = new Map();
-let session = null, quotes = [], selected = null, timer = null, reqId = 0;
+let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false;
 
 const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
 const tableRows = async (code, scope, table, extra = {}) => {
@@ -115,6 +115,12 @@ const tableRows = async (code, scope, table, extra = {}) => {
 };
 const parseAsset = s => { const [q, sym] = s.split(" "); return {amount: parseFloat(q), dec: (q.split(".")[1] || "").length, sym}; };
 const setMsg = (t, cls = "") => { $("msg").className = cls; $("msg").textContent = t; };
+// Échappement HTML : toute donnée venant d'une API ou de la chaîne passe par là avant innerHTML
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+// Formats valides WAX : symbole A-Z (1 à 7 car.), compte 1 à 12 car. [a-z1-5.]
+const okToken = t => /^[A-Z]{1,7}$/.test(t.sym) && /^[a-z1-5.]{1,12}$/.test(t.contract) && Number.isInteger(t.dec) && t.dec >= 0 && t.dec <= 18;
+const MAX_IMPACT_PCT = 5;     // route refusée au-delà
+const QUOTE_MAX_AGE_MS = 25000; // devis périmé : on refait avant de signer
 
 /* ====================== ADAPTERS ====================== */
 /* Contrat d'un adapter :
@@ -140,9 +146,20 @@ const adapters = {
       const c = ADAPTERS_CONFIG.alcor;
       const url = `${c.api}/swap/route?trade_type=EXACT_INPUT&input=${tokenKey(tin)}&output=${tokenKey(tout)}&amount=${amount}&slippage=${slipPct}&receiver=${receiver}`;
       const q = await fetch(url).then(r => r.json());
-      if (!q || !q.memo) throw new Error(q?.error || "Aucune route");
-      return {out: parseFloat(q.output), minOut: q.minReceived, memo: q.memo, to: c.contract,
-              detail: `pools ${q.route} · impact ${q.priceImpact ?? "?"}%`};
+      if (!q || typeof q.memo !== "string") throw new Error("Aucune route");
+      // L'API est un tiers : on ne lui fait pas confiance sur le mémo (destinataire, sortie, format).
+      const out = parseFloat(q.output);
+      if (!Number.isFinite(out) || out <= 0) throw new Error("Réponse invalide");
+      const m = q.memo.match(/^swapexactin#([0-9]+(?:,[0-9]+)*)#([a-z1-5.]{1,12})#([0-9]+(?:\.[0-9]+)?) ([A-Z]{1,7})@([a-z1-5.]{1,12})#0$/);
+      if (!m) throw new Error("Mémo inattendu : route ignorée");
+      const [, pools, memoReceiver, memoMin, memoSym, memoContract] = m;
+      if (memoSym !== tout.sym || memoContract !== tout.contract) throw new Error("Token de sortie incohérent : route ignorée");
+      if (parseFloat(memoMin) < out * (1 - (slipPct + 0.5) / 100)) throw new Error("Minimum reçu trop bas : route ignorée");
+      const impact = parseFloat(q.priceImpact);
+      return {out, minOut: `${memoMin} ${memoSym}`, memo: q.memo, to: c.contract, impact: Number.isFinite(impact) ? impact : null,
+              detail: `pools ${pools} · impact ${Number.isFinite(impact) ? impact : "?"}%`,
+              // contrôlé juste avant la signature : le destinataire du mémo doit être le compte connecté
+              check: actor => memoReceiver === actor};
     },
   },
 
@@ -188,9 +205,12 @@ const adapters = {
       const minOut = out * (1 - slipPct / 100);
       const minUnits = Math.floor(minOut * Math.pow(10, tout.dec)); // entier brut, jamais 0
       if (!(minUnits >= 1)) throw new Error("Montant trop faible");
+      if (!Number.isInteger(p.id) || !Number.isSafeInteger(minUnits)) throw new Error("Paire invalide");
+      const impact = (1 - (out / amount) / (rout.amount / rin.amount)) * 100; // écart au prix spot, frais inclus
       return {out, minOut: `${(minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec)} ${tout.sym}`,
-              memo: `swap,${minUnits},${p.id}`, to: c.contract,
-              detail: `paire ${p.id} · frais ${feeBps / 100}%`};
+              memo: `swap,${minUnits},${p.id}`, to: c.contract, impact,
+              detail: `paire ${p.id} · frais ${feeBps / 100}% · impact ${impact.toFixed(2)}%`,
+              check: () => true};
     },
   },
 
@@ -205,12 +225,13 @@ const adapters = {
 async function loadTokens() {
   for (const [name, a] of Object.entries(adapters)) {
     if (!ADAPTERS_CONFIG[name].enabled) continue;
-    try { for (const t of await a.loadTokens()) tokens.set(tokenKey(t), t); }
+    try { for (const t of await a.loadTokens()) if (okToken(t)) tokens.set(tokenKey(t), t); }
     catch (e) { console.warn(name, e); }
   }
-  const opts = [...tokens.entries()].sort((a, b) => a[1].sym.localeCompare(b[1].sym))
-    .map(([k, t]) => `<option value="${k}">${t.sym} (${t.contract})</option>`).join("");
-  $("tin").innerHTML = opts; $("tout").innerHTML = opts;
+  const sorted = [...tokens.entries()].sort((a, b) => a[1].sym.localeCompare(b[1].sym));
+  for (const sel of [$("tin"), $("tout")]) {
+    sel.replaceChildren(...sorted.map(([k, t]) => new Option(`${t.sym} (${t.contract})`, k))); // texte, pas de HTML
+  }
   if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
   $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
 }
@@ -222,18 +243,24 @@ async function refreshQuotes() {
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
   if (!amount || amount <= 0 || !tin || !tout || tin === tout) { $("routes").textContent = "Choisissez deux tokens différents et un montant."; return; }
   $("routes").textContent = "Comparaison des routes…";
-  const slipPct = parseFloat($("slip").value) || 0.5;
+  // slippage borné à 0,05–5 % (une saisie absurde ne doit pas vider un swap)
+  const slipPct = Math.min(5, Math.max(0.05, parseFloat($("slip").value) || 0.5));
+  if (String(slipPct) !== $("slip").value.trim() && document.activeElement !== $("slip")) $("slip").value = slipPct;
   const receiver = session ? String(session.actor) : "alcor";
 
   const results = await Promise.all(Object.entries(adapters).map(async ([name, a]) => {
     const cfg = ADAPTERS_CONFIG[name];
     if (!cfg.enabled) return {name, label: a.label, off: true, error: "désactivé"};
-    try { return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...(await a.quote({tin, tout, amount, slipPct, receiver}))}; }
+    try {
+      const q = await a.quote({tin, tout, amount, slipPct, receiver});
+      if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé (${q.impact.toFixed(1)} %) : route refusée`);
+      return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...q};
+    }
     catch (e) { return {name, label: a.label, error: e.message}; }
   }));
   if (my !== reqId) return; // réponse périmée
 
-  quotes = results;
+  quotes = results; quoteAt = Date.now();
   const ok = results.filter(r => !r.error).sort((a, b) => b.out - a.out);
   const execOk = ok.filter(r => r.verified);
   const best = execOk[0] || null;
@@ -248,9 +275,9 @@ function render(ok, bad, best, tout) {
   for (const r of ok) {
     const d = document.createElement("div");
     d.className = "route" + (r === best ? " best sel" : "") + (r.verified ? "" : " off");
-    d.innerHTML = `<div><b>${r.label}</b> ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
-      <small>${r.detail}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
-      <div style="text-align:right"><b>${r.out.toFixed(tout.dec)}</b><small>min ${r.minOut}</small></div>`;
+    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
+      <small>${esc(r.detail)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
+      <div style="text-align:right"><b>${esc(r.out.toFixed(tout.dec))}</b><small>min ${esc(r.minOut)}</small></div>`;
     if (r.verified) d.onclick = () => { selected = r; $("out").value = r.out.toFixed(tout.dec);
       el.querySelectorAll(".route").forEach(x => x.classList.remove("sel")); d.classList.add("sel"); };
     el.appendChild(d);
@@ -258,7 +285,7 @@ function render(ok, bad, best, tout) {
   for (const r of bad) {
     const d = document.createElement("div");
     d.className = "route off";
-    d.innerHTML = `<div><b>${r.label}</b><small>${r.error}</small></div>`;
+    d.innerHTML = `<div><b>${esc(r.label)}</b><small>${esc(r.error)}</small></div>`;
     el.appendChild(d);
   }
   if (!ok.length) el.insertAdjacentHTML("afterbegin", '<div class="err">Aucune route disponible pour cette paire.</div>');
@@ -266,56 +293,74 @@ function render(ok, bad, best, tout) {
 }
 
 /* ====================== JOURNAL (Supabase Edge Function) ====================== */
-async function logSwap({txId, dex, tin, quantity, minOut}) {
-  if (!SUPABASE.url || !txId) return;
+// Le client n'envoie que {account, tx_id} : le serveur relit la transaction sur la chaîne
+// et ne garde que ce qu'il y a vérifié (aucune donnée déclarée par le navigateur n'est stockée).
+async function logSwap({txId}) {
+  if (!SUPABASE.url || !/^[0-9a-f]{64}$/.test(txId)) return;
   try {
     await fetch(`${SUPABASE.url}/functions/v1/swaps`, {
       method: "POST",
       headers: {"Content-Type": "application/json", Authorization: `Bearer ${SUPABASE.anonKey}`, apikey: SUPABASE.anonKey},
-      body: JSON.stringify({account: String(session.actor), tx_id: txId, dex, token_in: `${tin.sym}@${tin.contract}`, amount_in: quantity, min_out: String(minOut)}),
+      body: JSON.stringify({account: String(session.actor), tx_id: txId}),
     });
   } catch (e) { console.warn("journal swap", e); }
 }
 
 /* ====================== EXÉCUTION ====================== */
 async function doSwap() {
-  if (!session || !selected || !selected.verified) return;
-  const t = tokens.get($("tin").value);
-  const quantity = `${parseFloat($("amt").value).toFixed(t.dec)} ${t.sym}`;
-  $("go").disabled = true; setMsg(`Signature (${selected.label})…`);
+  if (busy || !session || !selected || !selected.verified) return;
+  busy = true; $("go").disabled = true;
   try {
+    // 1. devis trop ancien : on le refait et on laisse l'utilisateur revalider
+    if (Date.now() - quoteAt > QUOTE_MAX_AGE_MS) {
+      await refreshQuotes();
+      setMsg("Devis mis à jour : vérifiez le prix puis relancez le swap.");
+      return;
+    }
+    const t = tokens.get($("tin").value);
+    const amount = parseFloat($("amt").value);
+    if (!t || !Number.isFinite(amount) || amount <= 0) return setMsg("Montant invalide.", "err");
+    // 2. contrôles finaux : le mémo doit payer le compte connecté, la destination est fixée dans le code
+    if (!selected.check(String(session.actor))) return setMsg("Mémo incohérent avec votre compte : swap annulé.", "err");
+    if (!["swap.alcor", "swap.box"].includes(selected.to)) return setMsg("Destination non autorisée : swap annulé.", "err");
+    const quantity = `${amount.toFixed(t.dec)} ${t.sym}`;
+    setMsg(`Signature (${selected.label})…`);
     const res = await session.transact({action: {
       account: t.contract, name: "transfer", authorization: [session.permissionLevel],
       data: {from: session.actor, to: selected.to, quantity, memo: selected.memo},
     }});
     const txId = res.resolved?.transaction.id ? String(res.resolved.transaction.id) : "";
     setMsg(`Swap envoyé via ${selected.label} ✔ tx : ${txId}`, "ok");
-    logSwap({txId, dex: selected.name, tin: t, quantity, minOut: selected.minOut});
+    logSwap({txId});
   } catch (e) { setMsg(`Échec : ${e.message || e}`, "err"); }
-  $("go").disabled = false;
+  finally { busy = false; $("go").disabled = !(session && selected); }
 }
 
 /* ====================== WALLET ====================== */
 // Chargé dynamiquement : si la lib wallet échoue, les devis fonctionnent quand même.
+// Non bloquant : l'interface (devis, onglets) démarre sans attendre le téléchargement des libs wallet.
 let kit = null;
 const WK = "https://esm.sh/@wharfkit";
-try {
-  const [{SessionKit}, {WebUIRenderer: WebRenderer}, {WalletPluginAnchor}, {WalletPluginCloudWallet}] = await Promise.all([
-    import(`${WK}/session@4.0.2`),
-    import(`${WK}/web-ui-renderer@0.3.7?deps=@wharfkit/session@4.0.2`),
-    import(`${WK}/wallet-plugin-anchor@4.0.2`),
-    import(`${WK}/wallet-plugin-cloudwallet@4.0.2`),
-  ]);
-  kit = new SessionKit({
-    appName: "wax.tools",
-    chains: [{id: CHAIN, url: RPC}],
-    ui: new WebRenderer(),
-    walletPlugins: [new WalletPluginAnchor(), new WalletPluginCloudWallet()],
-  });
-} catch (e) {
-  setMsg("Wallet indisponible : " + (e.message || e), "err");
-}
+const kitReady = (async () => {
+  try {
+    const [{SessionKit}, {WebUIRenderer: WebRenderer}, {WalletPluginAnchor}, {WalletPluginCloudWallet}] = await Promise.all([
+      import(`${WK}/session@4.0.2`),
+      import(`${WK}/web-ui-renderer@0.3.7?deps=@wharfkit/session@4.0.2`),
+      import(`${WK}/wallet-plugin-anchor@4.0.2`),
+      import(`${WK}/wallet-plugin-cloudwallet@4.0.2`),
+    ]);
+    kit = new SessionKit({
+      appName: "wax.tools",
+      chains: [{id: CHAIN, url: RPC}],
+      ui: new WebRenderer(),
+      walletPlugins: [new WalletPluginAnchor(), new WalletPluginCloudWallet()],
+    });
+  } catch (e) {
+    setMsg("Wallet indisponible : " + (e.message || e), "err");
+  }
+})();
 async function connect() {
+  await kitReady;
   if (!kit) return setMsg("Wallet indisponible (voir erreur ci-dessus). Rechargez la page.", "err");
   if (session) { await kit.logout(session); session = null; $("wallet").textContent = "Connecter"; return refreshQuotes(); }
   try { session = (await kit.login()).session; $("wallet").textContent = String(session.actor); refreshQuotes(); }
@@ -340,6 +385,7 @@ const debounce = () => { clearTimeout(timer); timer = setTimeout(refreshQuotes, 
 
 (async () => {
   try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
+  await kitReady;
   const restored = kit ? await kit.restore().catch(() => null) : null;
   if (restored) { session = restored; $("wallet").textContent = String(session.actor); }
 })();

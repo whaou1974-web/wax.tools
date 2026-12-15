@@ -7,7 +7,7 @@ Agrégateur de swap WAX (Alcor + Defibox) avec journal d'historique sur Supabase
 - Les clés privées ne passent jamais par l'application ni par Supabase : la signature se fait dans Anchor ou Cloud Wallet.
 - Supabase chiffre les données au repos et en transit (TLS). La table `swaps` ne contient que des infos déjà publiques sur la chaîne.
 - RLS activée, aucun accès direct pour la clé `anon` : tout passe par l'Edge Function `swaps` (clé service_role côté serveur, validation des champs, limite de 10 entrées/min/compte).
-- Les lignes sont déclarées par le client, pas vérifiées on-chain : c'est un journal, pas une preuve.
+- Le navigateur n'envoie que `{account, tx_id}` : la fonction relit la transaction sur la chaîne (Hyperion) et ne garde que le transfert vérifié du compte vers `swap.alcor` ou `swap.box`. Une transaction introuvable n'est pas enregistrée.
 
 ## Déploiement
 
@@ -43,3 +43,19 @@ Hébergement du front : GitHub Pages, Netlify ou `npx serve` en local.
 4. Dans Supabase : `supabase secrets set ALLOWED_ORIGIN=https://ton-projet.vercel.app`.
 
 Sans GitHub : `npm i -g vercel` puis `vercel --prod` dans le dossier.
+
+## Audit de sécurité (16/12/2026)
+
+Corrigé :
+- Injection HTML (XSS) : les données venant d'Alcor ou de la chaîne sont échappées, la liste des tokens est construite sans HTML et les symboles/comptes sont validés.
+- API Alcor non fiable : le mémo est contrôlé (format, token de sortie, minimum reçu, destinataire = compte connecté) avant signature ; la destination est limitée à `swap.alcor` et `swap.box`.
+- Devis périmé (> 25 s) refusé avec nouveau calcul, slippage borné à 0,05–5 %, impact de prix > 5 % refusé, double clic bloqué.
+- Journal : plus aucune donnée déclarée par le navigateur (faux historique impossible), limite de 20 requêtes/min/IP.
+- En-têtes de sécurité Vercel (anti-iframe, nosniff, HSTS…).
+- Chargement du wallet non bloquant.
+
+Risques restants :
+- Les bibliothèques wallet sont chargées depuis esm.sh (versions fixées, dépendances indirectes non figées). Pour plus de sécurité : les empaqueter dans le projet.
+- Alcor et Defibox restent des tiers : la route Defibox est en bêta (mémo non confirmé directement sur la chaîne).
+- `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
+- Aucune CSP complète sur les scripts (elle casserait les wallets sans tests réels).
