@@ -39,6 +39,10 @@
   #tabs a{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
   #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
   [data-view][hidden]{display:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chips button{padding:5px 10px;font-size:12px;font-weight:500;border-radius:999px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+  .chips button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+  #stableWarn{margin-top:6px}
   #changelog{margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
   #changelog h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600}
   #log{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
@@ -67,6 +71,8 @@
   <div class="box">
     <label>Vous recevez (meilleure route)</label>
     <div class="row"><input id="out" readonly placeholder="0.0"><select id="tout"></select></div>
+    <div id="stables" class="chips" aria-label="Stablecoins"></div>
+    <div id="stableWarn" class="warn"></div>
   </div>
 
   <div class="slip">Slippage max (%) <input id="slip" value="0.5" inputmode="decimal"></div>
@@ -110,6 +116,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 00:43", text: "Raccourcis stablecoins (USDC, USDT) pour recevoir directement un stable."},
   {at: "2026-12-16 00:23", text: "Ajout de ce journal des mises à jour."},
   {at: "2026-12-16 00:19", text: "Renforcement de la sécurité et de la fiabilité des swaps."},
   {at: "2026-12-16 00:06", text: "Lancement de wax.tools : onglet Swap WAX, comparaison des routes Alcor et Defibox (bêta)."},
@@ -253,6 +260,29 @@ async function loadTokens() {
   }
   if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
   $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
+  buildStables();
+}
+
+/* Raccourcis stablecoins : seuls les tokens réellement présents dans les pools sont proposés.
+   Aucun contrat n'est écrit en dur : le contrat est affiché sur chaque bouton pour que l'utilisateur
+   vérifie, et un avertissement apparaît si plusieurs tokens portent le même nom (faux tokens possibles). */
+const STABLE_SYMBOLS = new Set(["USDC", "WAXUSDC", "USDT"]);
+function buildStables() {
+  const list = [...tokens.entries()].filter(([, t]) => STABLE_SYMBOLS.has(t.sym)).sort((a, b) => a[1].sym.localeCompare(b[1].sym));
+  const box = $("stables");
+  box.replaceChildren(...list.map(([k, t]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.key = k; b.textContent = `${t.sym} · ${t.contract}`;
+    b.onclick = () => { $("tout").value = k; syncStables(); refreshQuotes(); };
+    return b;
+  }));
+  const dup = [...STABLE_SYMBOLS].filter(s => list.filter(([, t]) => t.sym === s).length > 1);
+  $("stableWarn").textContent = dup.length
+    ? `Attention : plusieurs tokens portent le nom ${dup.join(", ")}. Vérifiez le contrat affiché avant de swapper.` : "";
+  syncStables();
+}
+function syncStables() {
+  document.querySelectorAll("#stables button").forEach(b => b.classList.toggle("on", b.dataset.key === $("tout").value));
 }
 
 async function refreshQuotes() {
@@ -405,10 +435,10 @@ window.addEventListener("hashchange", showTab); showTab();
 
 $("wallet").onclick = connect;
 $("go").onclick = doSwap;
-$("flip").onclick = () => { const a = $("tin").value; $("tin").value = $("tout").value; $("tout").value = a; refreshQuotes(); };
+$("flip").onclick = () => { const a = $("tin").value; $("tin").value = $("tout").value; $("tout").value = a; syncStables(); refreshQuotes(); };
 const debounce = () => { clearTimeout(timer); timer = setTimeout(refreshQuotes, 400); };
 ["amt", "slip"].forEach(i => $(i).addEventListener("input", debounce));
-["tin", "tout"].forEach(i => $(i).addEventListener("change", refreshQuotes));
+["tin", "tout"].forEach(i => $(i).addEventListener("change", () => { syncStables(); refreshQuotes(); }));
 
 (async () => {
   try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
