@@ -39,6 +39,7 @@
   #tabs a{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
   #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
   [data-view][hidden]{display:none}
+  .route .path{color:var(--fg);opacity:.85;margin-top:2px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chips button{padding:5px 10px;font-size:12px;font-weight:500;border-radius:999px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
   .chips button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
@@ -116,6 +117,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 00:48", text: "Routes en 2 étapes entre Alcor et Defibox (via WAX ou un stablecoin), avec affichage du chemin suivi par vos fonds."},
   {at: "2026-12-16 00:43", text: "Raccourcis stablecoins (USDC, USDT) pour recevoir directement un stable."},
   {at: "2026-12-16 00:23", text: "Ajout de ce journal des mises à jour."},
   {at: "2026-12-16 00:19", text: "Renforcement de la sécurité et de la fiabilité des swaps."},
@@ -126,7 +128,7 @@ const CHANGELOG = [
 const $ = id => document.getElementById(id);
 const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
 const tokens = new Map();
-let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false;
+let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, step2 = null;
 
 const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
 const tableRows = async (code, scope, table, extra = {}) => {
@@ -285,8 +287,53 @@ function syncStables() {
   document.querySelectorAll("#stables button").forEach(b => b.classList.toggle("on", b.dataset.key === $("tout").value));
 }
 
+/* ====================== ROUTES EN PLUSIEURS ÉTAPES ======================
+   Chemin possible : token A -> pivot (sur un DEX) -> token B (sur un autre DEX, ou le même).
+   Chaque étape est une transaction distincte, signée et confirmée par l'utilisateur ; le montant de
+   l'étape 2 est celui réellement reçu à l'étape 1. Seuls les DEX vérifiés participent. */
+const MULTI_PENALTY = 0.997; // une route à 2 signatures doit battre la meilleure route simple de plus de 0,3 %
+const floorTo = (x, dec) => Math.floor(x * Math.pow(10, dec) + 1e-9) / Math.pow(10, dec);
+const score = r => r.out * (r.multi ? MULTI_PENALTY : 1);
+
+function pickHubs(tin, tout) {
+  const all = [...tokens.values()];
+  const bySym = sym => all.filter(t => t.sym === sym);
+  const hubs = [];
+  const wax = all.find(t => t.sym === "WAX" && t.contract === "eosio.token");
+  if (wax) hubs.push(wax);
+  for (const sym of STABLE_SYMBOLS) { const l = bySym(sym); if (l.length === 1) hubs.push(l[0]); } // un seul contrat pour ce nom
+  return hubs.filter(h => tokenKey(h) !== tokenKey(tin) && tokenKey(h) !== tokenKey(tout)).slice(0, 4);
+}
+
+async function planMulti({tin, tout, amount, slipPct, receiver}) {
+  const names = Object.keys(adapters).filter(n => ADAPTERS_CONFIG[n].enabled && ADAPTERS_CONFIG[n].verified);
+  const jobs = [];
+  for (const hub of pickHubs(tin, tout)) for (const A of names) for (const B of names) {
+    if (A === "alcor" && B === "alcor") continue; // Alcor gère déjà ses routes internes
+    jobs.push((async () => {
+      const q1 = await adapters[A].quote({tin, tout: hub, amount, slipPct, receiver});
+      if (q1.impact != null && q1.impact > MAX_IMPACT_PCT) return null;
+      const a2 = floorTo(q1.out, hub.dec);
+      if (!(a2 > 0)) return null;
+      const q2 = await adapters[B].quote({tin: hub, tout, amount: a2, slipPct, receiver});
+      if (q2.impact != null && q2.impact > MAX_IMPACT_PCT) return null;
+      const beta = !!(ADAPTERS_CONFIG[A].beta || ADAPTERS_CONFIG[B].beta);
+      return {
+        name: `${A}+${B}`, label: `${adapters[A].label} + ${adapters[B].label}`, multi: true, verified: true, beta,
+        out: q2.out, minOut: q2.minOut, impact: Math.max(q1.impact ?? 0, q2.impact ?? 0),
+        detail: `2 étapes via ${hub.sym} · 2 signatures`,
+        path: `${tin.sym} → ${hub.sym} (${adapters[A].label}) → ${tout.sym} (${adapters[B].label})`,
+        legs: [{...q1, name: A, label: adapters[A].label, toTok: hub},
+               {...q2, name: B, label: adapters[B].label, toTok: tout}],
+      };
+    })().catch(() => null));
+  }
+  return (await Promise.all(jobs)).filter(Boolean);
+}
+
 async function refreshQuotes() {
   const my = ++reqId;
+  step2 = null; $("go").textContent = "Swap";
   quotes = []; selected = null; $("go").disabled = true; $("out").value = "";
   const amount = parseFloat($("amt").value);
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
@@ -308,9 +355,12 @@ async function refreshQuotes() {
     catch (e) { return {name, label: a.label, error: e.message}; }
   }));
   if (my !== reqId) return; // réponse périmée
+  $("routes").textContent = "Recherche de routes en plusieurs étapes…";
+  const multis = await planMulti({tin, tout, amount, slipPct, receiver}).catch(() => []);
+  if (my !== reqId) return;
 
   quotes = results; quoteAt = Date.now();
-  const ok = results.filter(r => !r.error).sort((a, b) => b.out - a.out);
+  const ok = [...results.filter(r => !r.error), ...multis].sort((a, b) => score(b) - score(a));
   const execOk = ok.filter(r => r.verified);
   const best = execOk[0] || null;
   selected = best;
@@ -321,11 +371,13 @@ async function refreshQuotes() {
 
 function render(ok, bad, best, tout) {
   const el = $("routes"); el.className = ""; el.innerHTML = "";
+  const tinTok = tokens.get($("tin").value);
   for (const r of ok) {
     const d = document.createElement("div");
     d.className = "route" + (r === best ? " best sel" : "") + (r.verified ? "" : " off");
-    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
-      <small>${esc(r.detail)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
+    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.multi ? '<span class="warn">2 étapes</span>' : ""} ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
+      <small>${esc(r.detail)}</small>
+      <small class="path">Chemin : ${esc(r.path || `${tinTok.sym} → ${tout.sym} (${r.label})`)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
       <div style="text-align:right"><b>${esc(r.out.toFixed(tout.dec))}</b><small>min ${esc(r.minOut)}</small></div>`;
     if (r.verified) d.onclick = () => { selected = r; $("out").value = r.out.toFixed(tout.dec);
       el.querySelectorAll(".route").forEach(x => x.classList.remove("sel")); d.classList.add("sel"); };
@@ -356,11 +408,56 @@ async function logSwap({txId}) {
 }
 
 /* ====================== EXÉCUTION ====================== */
+async function balanceOf(t) {
+  const r = await rpc("/v1/chain/get_currency_balance", {code: t.contract, account: String(session.actor), symbol: t.sym});
+  return Array.isArray(r) && r[0] ? parseAsset(r[0]).amount : 0;
+}
+
+// Envoie UNE étape : contrôles finaux puis transfert vers le contrat de swap
+async function sendLeg(leg, tinTok, amount) {
+  if (!leg.check(String(session.actor))) throw new Error("Mémo incohérent avec votre compte : swap annulé.");
+  if (!["swap.alcor", "swap.box"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
+  const quantity = `${amount.toFixed(tinTok.dec)} ${tinTok.sym}`;
+  const res = await session.transact({action: {
+    account: tinTok.contract, name: "transfer", authorization: [session.permissionLevel],
+    data: {from: session.actor, to: leg.to, quantity, memo: leg.memo},
+  }});
+  const txId = res.resolved?.transaction.id ? String(res.resolved.transaction.id) : "";
+  logSwap({txId});
+  return txId;
+}
+
+// Prépare l'étape 2 avec le montant réellement reçu ; l'utilisateur confirme ensuite
+async function prepareStep2(dexName, hub, tout, received) {
+  const slipPct = Math.min(5, Math.max(0.05, parseFloat($("slip").value) || 0.5));
+  const amount = floorTo(received, hub.dec);
+  const q = await adapters[dexName].quote({tin: hub, tout, amount, slipPct, receiver: String(session.actor)});
+  if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé à l'étape 2 (${q.impact.toFixed(1)} %)`);
+  step2 = {leg: {...q, label: adapters[dexName].label}, dexName, hub, tout, amount, received, at: Date.now()};
+  $("out").value = q.out.toFixed(tout.dec);
+  $("go").textContent = "Étape 2/2 : confirmer";
+  setMsg(`Étape 2/2 prête : ${amount.toFixed(hub.dec)} ${hub.sym} → environ ${q.out.toFixed(tout.dec)} ${tout.sym} via ${adapters[dexName].label}. Confirmez.`);
+}
+
 async function doSwap() {
-  if (busy || !session || !selected || !selected.verified) return;
+  if (busy || !session) return;
+  if (!step2 && (!selected || !selected.verified)) return;
   busy = true; $("go").disabled = true;
   try {
-    // 1. devis trop ancien : on le refait et on laisse l'utilisateur revalider
+    // ---- Étape 2/2 d'une route en plusieurs étapes ----
+    if (step2) {
+      if (Date.now() - step2.at > QUOTE_MAX_AGE_MS) {
+        await prepareStep2(step2.dexName, step2.hub, step2.tout, step2.received);
+        setMsg("Devis de l'étape 2 mis à jour : vérifiez puis confirmez.");
+        return;
+      }
+      setMsg(`Étape 2/2 : signature (${step2.leg.label})…`);
+      const txId = await sendLeg(step2.leg, step2.hub, step2.amount);
+      setMsg(`Route terminée ✔ (étape 2 via ${step2.leg.label}) tx : ${txId}`, "ok");
+      step2 = null; $("go").textContent = "Swap";
+      return;
+    }
+    // ---- Étape 1 (ou swap simple) ----
     if (Date.now() - quoteAt > QUOTE_MAX_AGE_MS) {
       await refreshQuotes();
       setMsg("Devis mis à jour : vérifiez le prix puis relancez le swap.");
@@ -369,20 +466,31 @@ async function doSwap() {
     const t = tokens.get($("tin").value);
     const amount = parseFloat($("amt").value);
     if (!t || !Number.isFinite(amount) || amount <= 0) return setMsg("Montant invalide.", "err");
-    // 2. contrôles finaux : le mémo doit payer le compte connecté, la destination est fixée dans le code
-    if (!selected.check(String(session.actor))) return setMsg("Mémo incohérent avec votre compte : swap annulé.", "err");
-    if (!["swap.alcor", "swap.box"].includes(selected.to)) return setMsg("Destination non autorisée : swap annulé.", "err");
-    const quantity = `${amount.toFixed(t.dec)} ${t.sym}`;
-    setMsg(`Signature (${selected.label})…`);
-    const res = await session.transact({action: {
-      account: t.contract, name: "transfer", authorization: [session.permissionLevel],
-      data: {from: session.actor, to: selected.to, quantity, memo: selected.memo},
-    }});
-    const txId = res.resolved?.transaction.id ? String(res.resolved.transaction.id) : "";
-    setMsg(`Swap envoyé via ${selected.label} ✔ tx : ${txId}`, "ok");
-    logSwap({txId});
+    const route = selected;
+
+    if (!route.multi) {
+      setMsg(`Signature (${route.label})…`);
+      const txId = await sendLeg(route, t, amount);
+      setMsg(`Swap envoyé via ${route.label} ✔ tx : ${txId}`, "ok");
+      return;
+    }
+
+    const [leg1, leg2] = route.legs, hub = leg1.toTok;
+    const before = await balanceOf(hub);
+    setMsg(`Étape 1/2 : signature (${leg1.label}) ${t.sym} → ${hub.sym}…`);
+    const tx1 = await sendLeg(leg1, t, amount);
+    setMsg(`Étape 1/2 envoyée ✔ (tx ${tx1}). Attente des ${hub.sym} reçus…`, "ok");
+    let received = 0;
+    for (let i = 0; i < 20 && !(received > 0); i++) {      // jusqu'à ~40 s
+      await new Promise(r => setTimeout(r, 2000));
+      received = (await balanceOf(hub).catch(() => before)) - before;
+    }
+    if (!(received > 0)) {
+      return setMsg(`Étape 1 faite mais ${hub.sym} pas encore visibles. Vos fonds sont dans votre wallet : sélectionnez ${hub.sym} → ${leg2.toTok.sym} pour finir.`, "err");
+    }
+    await prepareStep2(leg2.name, hub, leg2.toTok, received);
   } catch (e) { setMsg(`Échec : ${e.message || e}`, "err"); }
-  finally { busy = false; $("go").disabled = !(session && selected); }
+  finally { busy = false; $("go").disabled = !(session && (selected || step2)); }
 }
 
 /* ====================== WALLET ====================== */
