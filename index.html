@@ -39,6 +39,11 @@
   #tabs a{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
   #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
   [data-view][hidden]{display:none}
+  #changelog{margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
+  #changelog h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600}
+  #log{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
+  #log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+  #log time{color:var(--mut);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -69,6 +74,12 @@
   <button id="go" disabled>Swap</button>
   <div id="msg"></div>
   </section>
+
+  <footer id="changelog">
+    <h2>Mises à jour</h2>
+    <ul id="log"></ul>
+    <p class="mut">Heures de Paris. Outil fourni tel quel : faites un petit test avant un gros montant.</p>
+  </footer>
 </main>
 
 <script type="module">
@@ -95,6 +106,14 @@ const ADAPTERS_CONFIG = {
   // Taco : swap.taco, format d'action inconnu -> non implémenté.
   taco:    {enabled: false, verified: false, contract: "swap.taco"},
 };
+
+/* ====================== JOURNAL DES MISES À JOUR (public) ======================
+   Le plus récent en premier. Texte simple, sans détail technique sensible. */
+const CHANGELOG = [
+  {at: "2026-12-16 00:23", text: "Ajout de ce journal des mises à jour."},
+  {at: "2026-12-16 00:19", text: "Renforcement de la sécurité et de la fiabilité des swaps."},
+  {at: "2026-12-16 00:06", text: "Lancement de wax.tools : onglet Swap WAX, comparaison des routes Alcor et Defibox (bêta)."},
+];
 
 /* ====================== OUTILS ====================== */
 const $ = id => document.getElementById(id);
@@ -365,6 +384,14 @@ async function connect() {
   if (session) { await kit.logout(session); session = null; $("wallet").textContent = "Connecter"; return refreshQuotes(); }
   try { session = (await kit.login()).session; $("wallet").textContent = String(session.actor); refreshQuotes(); }
   catch (e) { setMsg(`Connexion impossible : ${e.message || e}`, "err"); }
+}
+
+// Affichage du journal (textContent : pas de HTML)
+for (const c of CHANGELOG) {
+  const li = document.createElement("li"), t = document.createElement("time"), s = document.createElement("span");
+  const [d, h] = c.at.split(" ");
+  t.textContent = `${d.split("-").reverse().join("/")} ${h}`; t.dateTime = c.at.replace(" ", "T");
+  s.textContent = c.text; li.append(t, s); $("log").append(li);
 }
 
 // Routage des onglets par #hash (vue par défaut : swap)
