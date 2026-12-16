@@ -149,6 +149,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 17:40", text: "Nouvelles routes : toutes les combinaisons Alcor, Taco et Defibox, en 1, 2 ou 3 étapes. Seules les routes réellement possibles pour le montant saisi sont affichées, avec le chemin suivi par vos fonds."},
   {at: "2026-12-16 17:05", text: "Taco peut maintenant être exécuté (bêta) : frais vérifiés sur une transaction réelle, environ 0,3 % sans TACO en solde."},
   {at: "2026-12-16 12:50", text: "Les tokens les plus actifs (liquidité la plus élevée) sont maintenant affichés en premier dans les listes et les résultats de recherche."},
   {at: "2026-12-16 12:35", text: "Recherche de token (nom ou contrat) au-dessus de chaque liste, et affichage instantané des cours."},
@@ -167,7 +168,7 @@ const CHANGELOG = [
 const $ = id => document.getElementById(id);
 const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
 const tokens = new Map();
-let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, step2 = null;
+let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, cont = null;
 
 const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
 const tableRows = async (code, scope, table, extra = {}) => {
@@ -444,9 +445,9 @@ function syncStables() {
    Chemin possible : token A -> pivot (sur un DEX) -> token B (sur un autre DEX, ou le même).
    Chaque étape est une transaction distincte, signée et confirmée par l'utilisateur ; le montant de
    l'étape 2 est celui réellement reçu à l'étape 1. Seuls les DEX vérifiés participent. */
-const MULTI_PENALTY = 0.997; // une route à 2 signatures doit battre la meilleure route simple de plus de 0,3 %
+const MULTI_PENALTY = 0.997; // chaque signature supplémentaire doit rapporter plus de 0,3 % pour être préférée
 const floorTo = (x, dec) => Math.floor(x * Math.pow(10, dec) + 1e-9) / Math.pow(10, dec);
-const score = r => r.out * (r.multi ? MULTI_PENALTY : 1);
+const score = r => r.out * (r.multi ? Math.pow(MULTI_PENALTY, r.legs.length - 1) : 1);
 
 function pickHubs(tin, tout) {
   const all = [...tokens.values()];
@@ -458,35 +459,55 @@ function pickHubs(tin, tout) {
   return hubs.filter(h => tokenKey(h) !== tokenKey(tin) && tokenKey(h) !== tokenKey(tout)).slice(0, 4);
 }
 
+/* Routes possibles = suites de DEX tous différents (Alcor, Taco, Defibox), de 2 ou 3 étapes, avec des pivots
+   (WAX, stablecoins) entre chaque étape. Une route n'est proposée que si chaque étape a un devis valide. */
+function seqs(arr, n) {
+  if (n === 0) return [[]];
+  return arr.flatMap(x => seqs(arr.filter(y => y !== x), n - 1).map(rest => [x, ...rest]));
+}
 async function planMulti({tin, tout, amount, slipPct, receiver}) {
   const names = Object.keys(adapters).filter(n => ADAPTERS_CONFIG[n].enabled && ADAPTERS_CONFIG[n].verified);
-  const jobs = [];
-  for (const hub of pickHubs(tin, tout)) for (const A of names) for (const B of names) {
-    if (A === "alcor" && B === "alcor") continue; // Alcor gère déjà ses routes internes
-    jobs.push((async () => {
-      const q1 = await adapters[A].quote({tin, tout: hub, amount, slipPct, receiver});
-      if (q1.impact != null && q1.impact > MAX_IMPACT_PCT) return null;
-      const a2 = floorTo(q1.out, hub.dec);
-      if (!(a2 > 0)) return null;
-      const q2 = await adapters[B].quote({tin: hub, tout, amount: a2, slipPct, receiver});
-      if (q2.impact != null && q2.impact > MAX_IMPACT_PCT) return null;
-      const beta = !!(ADAPTERS_CONFIG[A].beta || ADAPTERS_CONFIG[B].beta);
-      return {
-        name: `${A}+${B}`, label: `${adapters[A].label} + ${adapters[B].label}`, multi: true, verified: true, beta,
-        out: q2.out, minOut: q2.minOut, impact: Math.max(q1.impact ?? 0, q2.impact ?? 0),
-        detail: `2 étapes via ${hub.sym} · 2 signatures`,
-        path: `${tin.sym} → ${hub.sym} (${adapters[A].label}) → ${tout.sym} (${adapters[B].label})`,
-        legs: [{...q1, name: A, label: adapters[A].label, toTok: hub},
-               {...q2, name: B, label: adapters[B].label, toTok: tout}],
-      };
-    })().catch(() => null));
-  }
+  const hubs = pickHubs(tin, tout);
+  // un même devis n'est demandé qu'une fois (les chaînes partagent leurs premières étapes)
+  const cache = new Map();
+  const quoteLeg = (D, a, b, amt) => {
+    const k = `${D}|${tokenKey(a)}|${tokenKey(b)}|${amt}`;
+    if (!cache.has(k)) cache.set(k, adapters[D].quote({tin: a, tout: b, amount: amt, slipPct, receiver})
+      .then(r => (r.impact != null && r.impact > MAX_IMPACT_PCT) ? null : r).catch(() => null));
+    return cache.get(k);
+  };
+  const chains = [];
+  for (const hub of hubs) for (const d of seqs(names, 2)) chains.push({dexes: d, via: [hub]});
+  const h3 = hubs.slice(0, 2);   // 3 étapes : 2 pivots au plus, pour limiter les appels
+  for (const h1 of h3) for (const h2 of h3) if (h1 !== h2) for (const d of seqs(names, 3)) chains.push({dexes: d, via: [h1, h2]});
+
+  const jobs = chains.map(async ({dexes, via}) => {
+    const toks = [...via, tout];
+    const legs = []; let cur = tin, amt = amount, imp = 0;
+    for (let i = 0; i < dexes.length; i++) {
+      const q = await quoteLeg(dexes[i], cur, toks[i], amt);
+      if (!q) return null;
+      legs.push({...q, name: dexes[i], label: adapters[dexes[i]].label, toTok: toks[i]});
+      imp = Math.max(imp, q.impact ?? 0);
+      cur = toks[i];
+      if (i < dexes.length - 1) { amt = floorTo(q.out, cur.dec); if (!(amt > 0)) return null; }
+    }
+    const last = legs[legs.length - 1], n = legs.length;
+    return {
+      name: dexes.join("+"), label: dexes.map(d => adapters[d].label).join(" → "), multi: true, verified: true,
+      beta: dexes.some(d => ADAPTERS_CONFIG[d].beta),
+      out: last.out, minOut: last.minOut, impact: imp,
+      detail: `${n} étapes via ${via.map(v => v.sym).join(" puis ")} · ${n} signatures`,
+      path: `${tin.sym} ` + legs.map(l => `→ ${l.toTok.sym} (${l.label})`).join(" "),
+      legs,
+    };
+  });
   return (await Promise.all(jobs)).filter(Boolean);
 }
 
 async function refreshQuotes() {
   const my = ++reqId;
-  step2 = null; $("go").textContent = "Swap";
+  cont = null; $("go").textContent = "Swap";
   quotes = []; selected = null; $("go").disabled = true; $("out").value = "";
   const amount = parseFloat($("amt").value);
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
@@ -508,7 +529,7 @@ async function refreshQuotes() {
     catch (e) { return {name, label: a.label, error: e.message}; }
   }));
   if (my !== reqId) return; // réponse périmée
-  $("routes").textContent = "Recherche de routes en plusieurs étapes…";
+  $("routes").textContent = "Recherche des routes (1 à 3 étapes)…";
   const multis = await planMulti({tin, tout, amount, slipPct, receiver}).catch(() => []);
   if (my !== reqId) return;
 
@@ -528,7 +549,7 @@ function render(ok, bad, best, tout) {
   for (const r of ok) {
     const d = document.createElement("div");
     d.className = "route" + (r === best ? " best sel" : "") + (r.verified ? "" : " off");
-    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.multi ? '<span class="warn">2 étapes</span>' : ""} ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
+    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.multi ? `<span class="warn">${r.legs.length} étapes</span>` : ""} ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
       <small>${esc(r.detail)}</small>
       <small class="path">Chemin : ${esc(r.path || `${tinTok.sym} → ${tout.sym} (${r.label})`)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
       <div style="text-align:right"><b>${esc(r.out.toFixed(tout.dec))}</b><small>min ${esc(r.minOut)}</small></div>`;
@@ -536,13 +557,8 @@ function render(ok, bad, best, tout) {
       el.querySelectorAll(".route").forEach(x => x.classList.remove("sel")); d.classList.add("sel"); };
     el.appendChild(d);
   }
-  for (const r of bad) {
-    const d = document.createElement("div");
-    d.className = "route off";
-    d.innerHTML = `<div><b>${esc(r.label)}</b><small>${esc(r.error)}</small></div>`;
-    el.appendChild(d);
-  }
-  if (!ok.length) el.insertAdjacentHTML("afterbegin", '<div class="err">Aucune route disponible pour cette paire.</div>');
+  if (ok.length > 1) el.insertAdjacentHTML("afterbegin", `<div class="mut" style="margin-bottom:6px">${ok.length} routes possibles : touchez celle de votre choix (la meilleure est présélectionnée).</div>`);
+  if (!ok.length) el.insertAdjacentHTML("afterbegin", '<div class="err">Aucune route possible pour cette paire et ce montant.</div>');
   if (!session) el.insertAdjacentHTML("beforeend", '<div class="mut">Connectez votre wallet pour swapper.</div>');
 }
 
@@ -707,34 +723,57 @@ async function sendLeg(leg, tinTok, amount) {
   return txId;
 }
 
-// Prépare l'étape 2 avec le montant réellement reçu ; l'utilisateur confirme ensuite
-async function prepareStep2(dexName, hub, tout, received) {
+// Prépare l'étape suivante (idx ≥ 1) avec le montant réellement reçu ; l'utilisateur confirme ensuite
+async function prepareStep(route, idx, tokIn, received) {
   const slipPct = Math.min(5, Math.max(0.05, parseFloat($("slip").value) || 0.5));
-  const amount = floorTo(received, hub.dec);
-  const q = await adapters[dexName].quote({tin: hub, tout, amount, slipPct, receiver: String(session.actor)});
-  if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé à l'étape 2 (${q.impact.toFixed(1)} %)`);
-  step2 = {leg: {...q, label: adapters[dexName].label}, dexName, hub, tout, amount, received, at: Date.now()};
-  $("out").value = q.out.toFixed(tout.dec);
-  $("go").textContent = "Étape 2/2 : confirmer";
-  setMsg(`Étape 2/2 prête : ${amount.toFixed(hub.dec)} ${hub.sym} → environ ${q.out.toFixed(tout.dec)} ${tout.sym} via ${adapters[dexName].label}. Confirmez.`);
+  const L = route.legs[idx], n = route.legs.length;
+  const amount = floorTo(received, tokIn.dec);
+  const q = await adapters[L.name].quote({tin: tokIn, tout: L.toTok, amount, slipPct, receiver: String(session.actor)});
+  if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé à l'étape ${idx + 1} (${q.impact.toFixed(1)} %)`);
+  cont = {leg: {...q, label: L.label}, route, idx, tokIn, amount, received, at: Date.now()};
+  const tout = route.legs[n - 1].toTok;
+  $("go").textContent = `Étape ${idx + 1}/${n} : confirmer`;
+  setMsg(`Étape ${idx + 1}/${n} prête : ${amount.toFixed(tokIn.dec)} ${tokIn.sym} → environ ${q.out.toFixed(L.toTok.dec)} ${L.toTok.sym} via ${L.label}${idx < n - 1 ? "" : ` (arrivée : ${tout.sym})`}. Confirmez.`);
+}
+// Attend que le pivot arrive dans le wallet (jusqu'à ~40 s) et renvoie le montant reçu
+async function waitReceived(tok, before) {
+  let received = 0;
+  for (let i = 0; i < 20 && !(received > 0); i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    received = (await balanceOf(tok).catch(() => before)) - before;
+  }
+  return received;
 }
 
 async function doSwap() {
   if (busy || !session) return;
-  if (!step2 && (!selected || !selected.verified)) return;
+  if (!cont && (!selected || !selected.verified)) return;
   busy = true; $("go").disabled = true;
   try {
-    // ---- Étape 2/2 d'une route en plusieurs étapes ----
-    if (step2) {
-      if (Date.now() - step2.at > QUOTE_MAX_AGE_MS) {
-        await prepareStep2(step2.dexName, step2.hub, step2.tout, step2.received);
-        setMsg("Devis de l'étape 2 mis à jour : vérifiez puis confirmez.");
+    // ---- Étape suivante d'une route en plusieurs étapes ----
+    if (cont) {
+      if (Date.now() - cont.at > QUOTE_MAX_AGE_MS) {
+        await prepareStep(cont.route, cont.idx, cont.tokIn, cont.received);
+        setMsg(`Devis de l'étape ${cont.idx + 1} mis à jour : vérifiez puis confirmez.`);
         return;
       }
-      setMsg(`Étape 2/2 : signature (${step2.leg.label})…`);
-      const txId = await sendLeg(step2.leg, step2.hub, step2.amount);
-      setMsg(`Route terminée ✔ (étape 2 via ${step2.leg.label}) tx : ${txId}`, "ok");
-      step2 = null; $("go").textContent = "Swap";
+      const {route, idx, tokIn, amount, leg} = cont, n = route.legs.length;
+      const nextTok = leg.toTok ?? route.legs[idx].toTok;
+      const before = idx < n - 1 ? await balanceOf(nextTok) : 0;
+      setMsg(`Étape ${idx + 1}/${n} : signature (${leg.label})…`);
+      const txId = await sendLeg(leg, tokIn, amount);
+      if (idx >= n - 1) {
+        setMsg(`Route terminée ✔ (étape ${n}/${n} via ${leg.label}) tx : ${txId}`, "ok");
+        cont = null; $("go").textContent = "Swap";
+        return;
+      }
+      cont = null;
+      setMsg(`Étape ${idx + 1}/${n} envoyée ✔ (tx ${txId}). Attente des ${nextTok.sym} reçus…`, "ok");
+      const received = await waitReceived(nextTok, before);
+      if (!(received > 0)) {
+        return setMsg(`Étape ${idx + 1} faite mais ${nextTok.sym} pas encore visibles. Vos fonds sont dans votre wallet : relancez depuis ${nextTok.sym} pour finir.`, "err");
+      }
+      await prepareStep(route, idx + 1, nextTok, received);
       return;
     }
     // ---- Étape 1 (ou swap simple) ----
@@ -755,22 +794,18 @@ async function doSwap() {
       return;
     }
 
-    const [leg1, leg2] = route.legs, hub = leg1.toTok;
+    const n = route.legs.length, leg1 = route.legs[0], hub = leg1.toTok;
     const before = await balanceOf(hub);
-    setMsg(`Étape 1/2 : signature (${leg1.label}) ${t.sym} → ${hub.sym}…`);
+    setMsg(`Étape 1/${n} : signature (${leg1.label}) ${t.sym} → ${hub.sym}…`);
     const tx1 = await sendLeg(leg1, t, amount);
-    setMsg(`Étape 1/2 envoyée ✔ (tx ${tx1}). Attente des ${hub.sym} reçus…`, "ok");
-    let received = 0;
-    for (let i = 0; i < 20 && !(received > 0); i++) {      // jusqu'à ~40 s
-      await new Promise(r => setTimeout(r, 2000));
-      received = (await balanceOf(hub).catch(() => before)) - before;
-    }
+    setMsg(`Étape 1/${n} envoyée ✔ (tx ${tx1}). Attente des ${hub.sym} reçus…`, "ok");
+    const received = await waitReceived(hub, before);
     if (!(received > 0)) {
-      return setMsg(`Étape 1 faite mais ${hub.sym} pas encore visibles. Vos fonds sont dans votre wallet : sélectionnez ${hub.sym} → ${leg2.toTok.sym} pour finir.`, "err");
+      return setMsg(`Étape 1 faite mais ${hub.sym} pas encore visibles. Vos fonds sont dans votre wallet : sélectionnez ${hub.sym} → ${route.legs[n - 1].toTok.sym} pour finir.`, "err");
     }
-    await prepareStep2(leg2.name, hub, leg2.toTok, received);
+    await prepareStep(route, 1, hub, received);
   } catch (e) { setMsg(`Échec : ${e.message || e}`, "err"); }
-  finally { busy = false; $("go").disabled = !(session && (selected || step2)); }
+  finally { busy = false; $("go").disabled = !(session && (selected || cont)); }
 }
 
 /* ====================== WALLET ====================== */
