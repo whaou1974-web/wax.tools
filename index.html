@@ -76,8 +76,11 @@
   .kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:10px;font-variant-numeric:tabular-nums}
   .kv span:nth-child(odd){color:var(--mut)} .kv span:nth-child(even){text-align:right}
   .kv .sub{padding-left:10px}
+  .bd{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:800;color:#111;margin-right:6px;vertical-align:middle}
+  .bd.alcor{background:#6ea8fe}.bd.defibox{background:#ff9f43}.bd.taco{background:#ffd166}
+  input.ss{width:58px;font-size:13px;padding:4px 6px;text-align:right}
   .sc{overflow-x:auto}
-  .sc table{border-collapse:collapse;width:100%;min-width:430px;font-variant-numeric:tabular-nums}
+  .sc table{border-collapse:collapse;width:100%;min-width:520px;font-variant-numeric:tabular-nums}
   .sc th{color:var(--mut);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
   .sc td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 </style>
@@ -164,6 +167,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 23:05", text: "Slippage réglable par étape dans le détail de la route, et pastilles de couleur pour reconnaître chaque DEX."},
   {at: "2026-12-16 22:40", text: "Détail de la route choisie : schéma du chemin, minimum reçu, taux, impact de prix, frais, et tableau par étape (liquidité, prix, montants)."},
   {at: "2026-12-16 17:40", text: "Nouvelles routes : toutes les combinaisons Alcor, Taco et Defibox, en 1, 2 ou 3 étapes. Seules les routes réellement possibles pour le montant saisi sont affichées, avec le chemin suivi par vos fonds."},
   {at: "2026-12-16 17:05", text: "Taco peut maintenant être exécuté (bêta) : frais vérifiés sur une transaction réelle, environ 0,3 % sans TACO en solde."},
@@ -184,7 +188,7 @@ const CHANGELOG = [
 const $ = id => document.getElementById(id);
 const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
 const tokens = new Map();
-let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, cont = null;
+let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, cont = null, stepSlip = {};
 
 const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
 const tableRows = async (code, scope, table, extra = {}) => {
@@ -527,7 +531,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
       detail: `${n} étapes via ${via.map(v => v.sym).join(" puis ")} · ${n} signatures`,
       path: `${tin.sym} ` + legs.map(l => `→ ${l.toTok.sym} (${l.label})`).join(" "),
       legs,
-      view: legs.map(l => ({label: l.label, tin: l.from, tout: l.toTok, amtIn: l.amtIn, out: l.out, info: l.info})),
+      view: legs.map(l => ({name: l.name, label: l.label, tin: l.from, tout: l.toTok, amtIn: l.amtIn, out: l.out, info: l.info})),
     };
   });
   return (await Promise.all(jobs)).filter(Boolean);
@@ -535,7 +539,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
 
 async function refreshQuotes() {
   const my = ++reqId;
-  cont = null; $("go").textContent = "Swap";
+  stepSlip = {}; cont = null; $("go").textContent = "Swap";
   quotes = []; selected = null; $("go").disabled = true; $("out").value = ""; $("detail").innerHTML = "";
   const amount = parseFloat($("amt").value);
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
@@ -553,7 +557,7 @@ async function refreshQuotes() {
       const q = await a.quote({tin, tout, amount, slipPct, receiver});
       if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé (${q.impact.toFixed(1)} %) : route refusée`);
       return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...q,
-              view: [{label: a.label, tin, tout, amtIn: amount, out: q.out, info: q.info}]};
+              view: [{name, label: a.label, tin, tout, amtIn: amount, out: q.out, info: q.info}]};
     }
     catch (e) { return {name, label: a.label, error: e.message}; }
   }));
@@ -595,6 +599,8 @@ function render(ok, bad, best, tout) {
 /* ====================== DÉTAIL DE LA ROUTE CHOISIE ====================== */
 const nf = (x, d) => Number.isFinite(x) ? x.toLocaleString("fr-FR", {minimumFractionDigits: 0, maximumFractionDigits: d}) : "—";
 const pct = x => x == null ? "—" : `${x.toLocaleString("fr-FR", {maximumFractionDigits: 2, minimumFractionDigits: 2})} %`;
+// Pastille simple (initiale du DEX) : ce ne sont pas les logos officiels
+const badge = (name, label) => `<span class="bd ${esc(name)}" aria-hidden="true">${esc(label[0])}</span>`;
 function showDetail(r) {
   const el = $("detail");
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value), amount = parseFloat($("amt").value);
@@ -605,13 +611,14 @@ function showDetail(r) {
   const feeMax = r.view.some(v => v.info?.feeMax);
   const rate = r.out / amount;
   const flow = [`<span class="pill">${esc(nf(amount, tin.dec))} ${esc(tin.sym)}</span>`];
-  for (const v of r.view) flow.push(`<span class="arrow">→</span><span class="dex">${esc(v.label)}</span><span class="arrow">→</span><span class="pill">${esc(v === r.view[r.view.length - 1] ? nf(r.out, tout.dec) + " " : "")}${esc(v.tout.sym)}</span>`);
-  const rows = r.view.map(v => {
+  for (const v of r.view) flow.push(`<span class="arrow">→</span><span class="dex">${badge(v.name, v.label)}${esc(v.label)}</span><span class="arrow">→</span><span class="pill">${esc(v === r.view[r.view.length - 1] ? nf(r.out, tout.dec) + " " : "")}${esc(v.tout.sym)}</span>`);
+  const rows = r.view.map((v, i) => {
     const px = v.out / v.amtIn;
     const pools = (v.info?.pools || []).map(pl => `<div>${esc(pl.liq)}</div>`).join("") || "—";
-    return `<tr><td><b>${esc(v.label)}</b></td><td>${pools}</td>
+    return `<tr><td>${badge(v.name, v.label)}<b>${esc(v.label)}</b></td><td>${pools}</td>
       <td>${esc(nf(px, 8))} ${esc(v.tout.sym)}/${esc(v.tin.sym)}<br><span class="mut">${esc(nf(1 / px, 8))} ${esc(v.tin.sym)}/${esc(v.tout.sym)}</span></td>
-      <td>${esc(nf(v.amtIn, v.tin.dec))} ${esc(v.tin.sym)}</td><td>${esc(nf(v.out, v.tout.dec))} ${esc(v.tout.sym)}</td></tr>`;
+      <td>${esc(nf(v.amtIn, v.tin.dec))} ${esc(v.tin.sym)}</td><td>${esc(nf(v.out, v.tout.dec))} ${esc(v.tout.sym)}</td>
+      <td><input class="ss" data-i="${i}" value="${esc(slipFor(i))}" inputmode="decimal" aria-label="Slippage étape ${i + 1} en pourcent"> %</td></tr>`;
   }).join("");
   el.innerHTML = `<div class="dt"><h3>Détail de la route choisie : ${esc(r.label)}</h3>
     <div class="flow">${flow.join("")}</div>
@@ -623,9 +630,31 @@ function showDetail(r) {
       <span>Frais de swap${feeMax ? " (max)" : ""}</span><span>${feeKnown ? esc(pct(feeSum)) : "non lus"}</span>
       <span class="sub">Frais plateforme wax.tools</span><span>0,00 %</span>
     </div>
-    <div class="sc"><table><thead><tr><th>Échange</th><th>Liquidité</th><th>Prix</th><th>Vous envoyez</th><th>Vous recevez</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="sc"><table><thead><tr><th>Échange</th><th>Liquidité</th><th>Prix</th><th>Vous envoyez</th><th>Vous recevez</th><th>Slippage</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="mut" style="margin:8px 0 0">${r.view.length > 1 ? `${r.view.length} signatures : chaque étape est recotée avec le montant réellement reçu. ` : ""}Les frais Taco affichés sont le maximum (moins avec du TACO en solde).</p></div>`;
 }
+
+// Slippage propre à une étape : on redemande le devis de CETTE étape (nouveau minimum reçu dans le mémo)
+$("detail").addEventListener("change", async e => {
+  const inp = e.target.closest?.("input.ss"); if (!inp || !selected || busy) return;
+  const i = parseInt(inp.dataset.i, 10), r = selected, my = reqId;
+  const v = r.view[i]; if (!v) return;
+  const val = clampSlip(parseFloat(String(inp.value).replace(",", ".")));
+  const prev = stepSlip[i];
+  stepSlip[i] = val;
+  try {
+    const q = await adapters[v.name].quote({tin: v.tin, tout: v.tout, amount: v.amtIn, slipPct: val, receiver: session ? String(session.actor) : "alcor"});
+    if (my !== reqId || selected !== r) return;
+    if (r.legs) { Object.assign(r.legs[i], q, {name: v.name, label: v.label, toTok: v.tout, from: v.tin, amtIn: v.amtIn}); r.minOut = r.legs[r.legs.length - 1].minOut; }
+    else Object.assign(r, q);
+    v.info = q.info ?? v.info;
+    setMsg(`Slippage de l'étape ${i + 1} : ${val} %.`);
+  } catch (err) {
+    if (prev === undefined) delete stepSlip[i]; else stepSlip[i] = prev;
+    setMsg(`Slippage refusé pour l'étape ${i + 1} : ${err.message || err}`, "err");
+  }
+  showDetail(r);
+});
 
 /* ====================== COURS DES TOKENS (panneau de droite) ====================== */
 // Prix actuel : calculé dans le navigateur depuis les pools Alcor (lecture de la chaîne).
@@ -789,8 +818,10 @@ async function sendLeg(leg, tinTok, amount) {
 }
 
 // Prépare l'étape suivante (idx ≥ 1) avec le montant réellement reçu ; l'utilisateur confirme ensuite
+const clampSlip = v => Math.min(5, Math.max(0.05, Number.isFinite(v) ? v : 0.5));
+const slipFor = idx => clampSlip(stepSlip[idx] ?? parseFloat($("slip").value));
 async function prepareStep(route, idx, tokIn, received) {
-  const slipPct = Math.min(5, Math.max(0.05, parseFloat($("slip").value) || 0.5));
+  const slipPct = slipFor(idx);
   const L = route.legs[idx], n = route.legs.length;
   const amount = floorTo(received, tokIn.dec);
   const q = await adapters[L.name].quote({tin: tokIn, tout: L.toTok, amount, slipPct, receiver: String(session.actor)});
