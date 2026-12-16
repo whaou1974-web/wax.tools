@@ -149,6 +149,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 12:50", text: "Les tokens les plus actifs (liquidité la plus élevée) sont maintenant affichés en premier dans les listes et les résultats de recherche."},
   {at: "2026-12-16 12:35", text: "Recherche de token (nom ou contrat) au-dessus de chaque liste, et affichage instantané des cours."},
   {at: "2026-12-16 12:10", text: "Nouveau panneau à droite : cours de chaque token du swap en WAX et en USD, avec graphique sur 24 h (l'historique se construit au fil des relevés, toutes les 5 minutes)."},
   {at: "2026-12-16 06:43", text: "Routeur WaxOnEdge retiré des comparaisons (service fermé)."},
@@ -367,6 +368,18 @@ const adapters = {
 
 /* ====================== AGRÉGATEUR ====================== */
 let allOpts = [];
+const weight = k => market.liq.get(k) ?? (market.px.has(k) ? 1 : 0);
+// Tokens actifs d'abord (liquidité en WAX décroissante), puis les autres par ordre alphabétique
+function orderOpts() {
+  allOpts.sort((a, b) => weight(b.k) - weight(a.k) || a.t.sym.localeCompare(b.t.sym));
+  for (const id of ["tin", "tout"]) {
+    const sel = $(id), find = $(id === "tin" ? "findIn" : "findOut");
+    if (find.value) continue;                       // recherche en cours : on ne touche pas à la liste
+    const cur = sel.value;
+    sel.replaceChildren(...allOpts.map(o => new Option(o.label, o.k)));
+    if (cur) sel.value = cur;
+  }
+}
 /* Recherche : filtre la liste (nom ou contrat), meilleurs résultats d'abord ; Entrée choisit le premier. */
 function setupFinder(inputId, selId) {
   const inp = $(inputId), sel = $(selId);
@@ -380,7 +393,7 @@ function setupFinder(inputId, selId) {
   inp.addEventListener("input", () => {
     const q = inp.value.trim().toLowerCase();
     if (!q) return reset();
-    const hits = allOpts.map(o => [rank(o, q), o]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].t.sym.localeCompare(b[1].t.sym)).map(x => x[1]).slice(0, 200);
+    const hits = allOpts.map(o => [rank(o, q), o]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || weight(b[1].k) - weight(a[1].k) || a[1].t.sym.localeCompare(b[1].t.sym)).map(x => x[1]).slice(0, 200);
     fill(hits); sel.size = Math.min(7, Math.max(2, hits.length));
     if (!hits.length) sel.replaceChildren(new Option("Aucun token trouvé", ""));
   });
@@ -392,13 +405,15 @@ async function loadTokens() {
     try { for (const t of await a.loadTokens()) if (okToken(t)) tokens.set(tokenKey(t), t); }
     catch (e) { console.warn(name, e); }
   }));
-  const sorted = [...tokens.entries()].sort((a, b) => a[1].sym.localeCompare(b[1].sym));
+  const sorted = [...tokens.entries()];
   allOpts = sorted.map(([k, t]) => ({k, t, label: `${t.sym} (${t.contract})`}));
+
   for (const sel of [$("tin"), $("tout")]) sel.replaceChildren(...allOpts.map(o => new Option(o.label, o.k))); // texte, pas de HTML
   if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
   $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
   buildStables();
   setupFinder("findIn", "tin"); setupFinder("findOut", "tout");
+  orderOpts();
 }
 
 /* Raccourcis stablecoins : seuls les tokens réellement présents dans les pools sont proposés.
@@ -532,7 +547,7 @@ function render(ok, bad, best, tout) {
 /* ====================== COURS DES TOKENS (panneau de droite) ====================== */
 // Prix actuel : calculé dans le navigateur depuis les pools Alcor (lecture de la chaîne).
 // Historique : relevés toutes les 5 min par une Edge Function Supabase (données publiques).
-const market = {px: new Map(), waxUsd: null, unit: "wax", hist: new Map(), at: 0};
+const market = {liq: new Map(), px: new Map(), waxUsd: null, unit: "wax", hist: new Map(), at: 0};
 const SYM_STABLES = new Set(["USDC", "WAXUSDC", "USDT"]);
 const CK = "wax.tools.px.v1";
 function saveCache() {
@@ -581,6 +596,7 @@ async function loadMarket() {
   const px = new Map([["wax-eosio.token", 1]]);
   for (const [k, v] of bw) px.set(k, v.v);
   if (waxUsd) for (const [k, v] of bs) if (!px.has(k)) px.set(k, v.v / waxUsd);
+  market.liq = new Map([...bw].map(([k, v]) => [k, v.liq]));
   market.px = px; market.waxUsd = waxUsd; market.at = Date.now(); saveCache();
 }
 // 1 234,5 / 0,000123 : assez de chiffres significatifs pour les très petits prix
@@ -650,7 +666,7 @@ document.querySelectorAll("#unit button").forEach(btn => btn.onclick = () => {
 // Ordre : cache du navigateur (instantané) -> relevé serveur (≈ 0,3 s) -> pools Alcor (exact, plus lent)
 async function refreshMarket(first = false) {
   if (first) { if (loadCache()) renderMarket(); try { await loadLatest(); saveCache(); renderMarket(); } catch {} }
-  try { await loadMarket(); } catch { if (!market.px.size) $("mkNote").textContent = "Prix momentanément indisponibles."; }
+  try { await loadMarket(); if (allOpts.length) orderOpts(); } catch { if (!market.px.size) $("mkNote").textContent = "Prix momentanément indisponibles."; }
   renderMarket();
 }
 
