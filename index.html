@@ -63,6 +63,9 @@
   .mk svg{width:100%;height:auto;display:block}
   .mk .empty{height:90px;display:flex;align-items:center;justify-content:center;text-align:center}
   .up{color:var(--ok)}.down{color:var(--err)}
+  .find{width:100%;margin-bottom:8px;font-size:14px;padding:8px 10px}
+  select[size]:not([size="1"]){width:100%;margin-top:6px}
+  .row.listing{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -81,11 +84,13 @@
   <section data-view="swap">
   <div class="box">
     <label>Vous payez</label>
+    <input class="find" id="findIn" type="search" placeholder="Rechercher un token (nom ou contrat)" autocomplete="off" aria-label="Rechercher le token à payer">
     <div class="row"><input id="amt" inputmode="decimal" placeholder="0.0"><select id="tin"></select></div>
   </div>
   <button class="ghost flip" id="flip" title="Inverser">⇅</button>
   <div class="box">
     <label>Vous recevez (meilleure route)</label>
+    <input class="find" id="findOut" type="search" placeholder="Rechercher un token (nom ou contrat)" autocomplete="off" aria-label="Rechercher le token à recevoir">
     <div class="row"><input id="out" readonly placeholder="0.0"><select id="tout"></select></div>
     <div id="stables" class="chips" aria-label="Stablecoins"></div>
     <div id="stableWarn" class="warn"></div>
@@ -144,6 +149,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 12:35", text: "Recherche de token (nom ou contrat) au-dessus de chaque liste, et affichage instantané des cours."},
   {at: "2026-12-16 12:10", text: "Nouveau panneau à droite : cours de chaque token du swap en WAX et en USD, avec graphique sur 24 h (l'historique se construit au fil des relevés, toutes les 5 minutes)."},
   {at: "2026-12-16 06:43", text: "Routeur WaxOnEdge retiré des comparaisons (service fermé)."},
   {at: "2026-12-16 06:30", text: "Ajout du routeur WaxOnEdge en comparaison (prix affiché, exécution pas encore activée)."},
@@ -360,19 +366,39 @@ const adapters = {
 };
 
 /* ====================== AGRÉGATEUR ====================== */
+let allOpts = [];
+/* Recherche : filtre la liste (nom ou contrat), meilleurs résultats d'abord ; Entrée choisit le premier. */
+function setupFinder(inputId, selId) {
+  const inp = $(inputId), sel = $(selId);
+  const fill = list => sel.replaceChildren(...list.map(o => new Option(o.label, o.k)));
+  const rank = (o, q) => {
+    const s = o.t.sym.toLowerCase(), c = o.t.contract.toLowerCase();
+    return s === q ? 0 : s.startsWith(q) ? 1 : c === q ? 2 : s.includes(q) ? 3 : c.includes(q) ? 4 : 9;
+  };
+  const reset = () => { const cur = sel.value; sel.size = 1; fill(allOpts); sel.value = cur; inp.value = ""; };
+  const pick = k => { reset(); sel.value = k; sel.dispatchEvent(new Event("change")); };
+  inp.addEventListener("input", () => {
+    const q = inp.value.trim().toLowerCase();
+    if (!q) return reset();
+    const hits = allOpts.map(o => [rank(o, q), o]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].t.sym.localeCompare(b[1].t.sym)).map(x => x[1]).slice(0, 200);
+    fill(hits); sel.size = Math.min(7, Math.max(2, hits.length));
+    if (!hits.length) sel.replaceChildren(new Option("Aucun token trouvé", ""));
+  });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter" && sel.options[0]?.value) { e.preventDefault(); pick(sel.options[0].value); } });
+  sel.addEventListener("change", () => { if (inp.value && sel.value) pick(sel.value); });
+}
 async function loadTokens() {
-  for (const [name, a] of Object.entries(adapters)) {
-    if (!ADAPTERS_CONFIG[name].enabled) continue;
+  await Promise.all(Object.entries(adapters).filter(([name]) => ADAPTERS_CONFIG[name].enabled).map(async ([name, a]) => {
     try { for (const t of await a.loadTokens()) if (okToken(t)) tokens.set(tokenKey(t), t); }
     catch (e) { console.warn(name, e); }
-  }
+  }));
   const sorted = [...tokens.entries()].sort((a, b) => a[1].sym.localeCompare(b[1].sym));
-  for (const sel of [$("tin"), $("tout")]) {
-    sel.replaceChildren(...sorted.map(([k, t]) => new Option(`${t.sym} (${t.contract})`, k))); // texte, pas de HTML
-  }
+  allOpts = sorted.map(([k, t]) => ({k, t, label: `${t.sym} (${t.contract})`}));
+  for (const sel of [$("tin"), $("tout")]) sel.replaceChildren(...allOpts.map(o => new Option(o.label, o.k))); // texte, pas de HTML
   if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
   $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
   buildStables();
+  setupFinder("findIn", "tin"); setupFinder("findOut", "tout");
 }
 
 /* Raccourcis stablecoins : seuls les tokens réellement présents dans les pools sont proposés.
@@ -508,6 +534,29 @@ function render(ok, bad, best, tout) {
 // Historique : relevés toutes les 5 min par une Edge Function Supabase (données publiques).
 const market = {px: new Map(), waxUsd: null, unit: "wax", hist: new Map(), at: 0};
 const SYM_STABLES = new Set(["USDC", "WAXUSDC", "USDT"]);
+const CK = "wax.tools.px.v1";
+function saveCache() {
+  try { localStorage.setItem(CK, JSON.stringify({at: market.at, waxUsd: market.waxUsd, px: [...market.px]})); } catch {}
+}
+function loadCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CK) || "null");
+    if (c && Array.isArray(c.px) && Date.now() - c.at < 6 * 3600e3) {
+      market.px = new Map(c.px.filter(([k, v]) => typeof k === "string" && v > 0)); market.waxUsd = c.waxUsd > 0 ? c.waxUsd : null; market.at = c.at;
+      return true;
+    }
+  } catch {}
+  return false;
+}
+// Dernier relevé du serveur : une seule petite requête, bien plus rapide que lire tous les pools
+async function loadLatest() {
+  const r = await fetch(`${SUPABASE.url}/functions/v1/ticks?latest=1`, {headers: {Authorization: `Bearer ${SUPABASE.anonKey}`, apikey: SUPABASE.anonKey}});
+  const j = await r.json();
+  if (!Array.isArray(j) || !j.length) return;
+  const px = new Map(); let wu = null;
+  for (const x of j) if (typeof x.token === "string" && x.price_wax > 0) { px.set(x.token, x.price_wax); if (x.wax_usd > 0) wu = x.wax_usd; }
+  px.set("wax-eosio.token", 1); market.px = px; market.waxUsd = wu; market.at = Date.now();
+}
 async function loadMarket() {
   const c = ADAPTERS_CONFIG.alcor.contract;
   const pools = await tableRows(c, c, "pools");
@@ -532,7 +581,7 @@ async function loadMarket() {
   const px = new Map([["wax-eosio.token", 1]]);
   for (const [k, v] of bw) px.set(k, v.v);
   if (waxUsd) for (const [k, v] of bs) if (!px.has(k)) px.set(k, v.v / waxUsd);
-  market.px = px; market.waxUsd = waxUsd; market.at = Date.now();
+  market.px = px; market.waxUsd = waxUsd; market.at = Date.now(); saveCache();
 }
 // 1 234,5 / 0,000123 : assez de chiffres significatifs pour les très petits prix
 function fmtPx(v) {
@@ -573,6 +622,7 @@ function chartSvg(rows, unit) {
     <div class="mut" style="display:flex;justify-content:space-between"><span>min ${esc(fmtPx(lo))} · max ${esc(fmtPx(hi))}</span><span class="${up ? "up" : "down"}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)} % (24 h)</span></div>`;
 }
 async function renderCard(el, tok, role) {
+  if (tok) loadHistory(tokenKey(tok));  // lance la requête dès maintenant
   if (!tok) { el.innerHTML = `<div class="mut">${role} : choisissez un token.</div>`; return; }
   const key = tokenKey(tok), w = market.px.get(key), u = w != null && market.waxUsd ? w * market.waxUsd : null;
   const unitLbl = market.unit === "usd" ? "USD" : "WAX";
@@ -586,7 +636,8 @@ async function renderCard(el, tok, role) {
   el.querySelector(".chart").innerHTML = chartSvg(rows, market.unit);
 }
 function renderMarket() {
-  const a = tokens.get($("tin").value), b = tokens.get($("tout").value);
+  const a = tokens.get($("tin").value) ?? (tokens.size ? null : {sym: "WAX", contract: "eosio.token"});
+  const b = tokens.get($("tout").value);
   for (const [id, t, r] of [["mkIn", a, "Vous payez"], ["mkOut", b, "Vous recevez"]]) {
     const el = $(id); el.dataset.key = t ? tokenKey(t) : ""; renderCard(el, t, r);
   }
@@ -596,8 +647,10 @@ document.querySelectorAll("#unit button").forEach(btn => btn.onclick = () => {
   document.querySelectorAll("#unit button").forEach(x => x.classList.toggle("on", x === btn));
   renderMarket();
 });
-async function refreshMarket() {
-  try { await loadMarket(); } catch { $("mkNote").textContent = "Prix momentanément indisponibles."; }
+// Ordre : cache du navigateur (instantané) -> relevé serveur (≈ 0,3 s) -> pools Alcor (exact, plus lent)
+async function refreshMarket(first = false) {
+  if (first) { if (loadCache()) renderMarket(); try { await loadLatest(); saveCache(); renderMarket(); } catch {} }
+  try { await loadMarket(); } catch { if (!market.px.size) $("mkNote").textContent = "Prix momentanément indisponibles."; }
   renderMarket();
 }
 
@@ -758,9 +811,10 @@ const debounce = () => { clearTimeout(timer); timer = setTimeout(refreshQuotes, 
 ["amt", "slip"].forEach(i => $(i).addEventListener("input", debounce));
 ["tin", "tout"].forEach(i => $(i).addEventListener("change", () => { syncStables(); refreshQuotes(); renderMarket(); }));
 
+refreshMarket(true);
 (async () => {
   try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
-  refreshMarket();
+  renderMarket();
   setInterval(() => { if (!document.hidden) refreshMarket(); }, 300000);
   await kitReady;
   const restored = kit ? await kit.restore().catch(() => null) : null;

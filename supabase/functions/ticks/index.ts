@@ -85,6 +85,13 @@ Deno.serve(async (req) => {
 
   if (req.method === "GET") {
     const u = new URL(req.url);
+    if (u.searchParams.get("latest") === "1") {
+      const last = await db.from("price_ticks").select("ts").eq("token", WAX).order("ts", {ascending: false}).limit(1);
+      const ts = last.data?.[0]?.ts;
+      if (!ts) return json([]);
+      const {data, error} = await db.from("price_ticks").select("token,price_wax,wax_usd").eq("ts", ts).limit(100);
+      return error ? json({error: "lecture impossible"}, 500) : json(data);
+    }
     const token = (u.searchParams.get("token") ?? "").toLowerCase();
     const hours = Math.min(168, Math.max(1, parseInt(u.searchParams.get("hours") ?? "24", 10) || 24));
     if (!TOKEN.test(token)) return json({error: "token invalide"}, 400);
