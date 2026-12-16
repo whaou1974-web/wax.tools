@@ -112,15 +112,17 @@ const ADAPTERS_CONFIG = {
   defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
   // Taco : devis affichés pour comparaison. Exécution bloquée tant que verified:false (frais et mémo à confirmer par un test).
   taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 30}, // 0,3 % = pire cas (0,1 % pool + 0,2 % équipe sans TACO en solde)
-  // Routeur WaxOnEdge / NeftyBlocks (API publique utilisée par le composant officiel waxonedge-swap).
+  // Routeur WaxOnEdge / NeftyBlocks : DÉSACTIVÉ (le site WaxOnEdge a fermé, l'API n'est plus garantie ; un domaine
+  // abandonné pourrait être repris par un tiers). Réactiver seulement après accord et vérification de l'API.
   // Réponse lue d'après le code du composant : non testée ici -> comparaison seulement (verified:false).
-  woe:     {enabled: true,  verified: false, beta: true, api: "https://rates.neftyblocks.com",
+  woe:     {enabled: false, verified: false, beta: true, api: "https://rates.neftyblocks.com",
             allowed: ["swap.alcor", "swap.box", "swap.taco"]},
 };
 
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 06:43", text: "Routeur WaxOnEdge retiré des comparaisons (service fermé)."},
   {at: "2026-12-16 06:30", text: "Ajout du routeur WaxOnEdge en comparaison (prix affiché, exécution pas encore activée)."},
   {at: "2026-12-16 06:09", text: "Taco ajouté en comparaison : son prix s'affiche à côté d'Alcor et Defibox (exécution pas encore activée)."},
   {at: "2026-12-16 00:48", text: "Routes en 2 étapes entre Alcor et Defibox (via WAX ou un stablecoin), avec affichage du chemin suivi par vos fonds."},
