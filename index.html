@@ -278,14 +278,17 @@ const adapters = {
       if (!p) throw new Error("Pas de paire directe");
       const a = this.ext(p.pool1), b = this.ext(p.pool2);
       const [rin, rout] = same(a, tin) ? [a, b] : [b, a];
-      const inFee = amount * (1 - c.feeBps / 10000);
-      const out = (inFee * rout.amount) / (rin.amount + inFee);
+      // Mesuré sur une vraie transaction (compte avec TACO en staking) : formule x*y=k sans frais sur l'entrée,
+      // puis commission de 0,10 % retenue sur la SORTIE. Ici on garde une valeur plus prudente (feeBps) car
+      // le taux dépend du staking TACO du compte.
+      const raw = (amount * rout.amount) / (rin.amount + amount);
+      const out = raw * (1 - c.feeBps / 10000);
       const minUnits = Math.floor(out * (1 - slipPct / 100) * Math.pow(10, tout.dec));
       if (!(minUnits >= 1) || !Number.isSafeInteger(minUnits)) throw new Error("Montant trop faible");
       const minStr = (minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec);
       const impact = (1 - (out / amount) / (rout.amount / rin.amount)) * 100;
       return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
-              detail: `paire ${p.id} · frais estimés ${c.feeBps / 100}%`, check: () => true};
+              detail: `paire ${p.id} · frais estimés ${c.feeBps / 100}% sur la sortie`, check: () => true};
     },
   },
 };
