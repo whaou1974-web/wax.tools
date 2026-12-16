@@ -112,11 +112,16 @@ const ADAPTERS_CONFIG = {
   defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
   // Taco : devis affichés pour comparaison. Exécution bloquée tant que verified:false (frais et mémo à confirmer par un test).
   taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 30}, // 0,3 % = pire cas (0,1 % pool + 0,2 % équipe sans TACO en solde)
+  // Routeur WaxOnEdge / NeftyBlocks (API publique utilisée par le composant officiel waxonedge-swap).
+  // Réponse lue d'après le code du composant : non testée ici -> comparaison seulement (verified:false).
+  woe:     {enabled: true,  verified: false, beta: true, api: "https://rates.neftyblocks.com",
+            allowed: ["swap.alcor", "swap.box", "swap.taco"]},
 };
 
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 06:30", text: "Ajout du routeur WaxOnEdge en comparaison (prix affiché, exécution pas encore activée)."},
   {at: "2026-12-16 06:09", text: "Taco ajouté en comparaison : son prix s'affiche à côté d'Alcor et Defibox (exécution pas encore activée)."},
   {at: "2026-12-16 00:48", text: "Routes en 2 étapes entre Alcor et Defibox (via WAX ou un stablecoin), avec affichage du chemin suivi par vos fonds."},
   {at: "2026-12-16 00:43", text: "Raccourcis stablecoins (USDC, USDT) pour recevoir directement un stable."},
@@ -292,6 +297,41 @@ const adapters = {
               detail: `paire ${p.id} · frais max ${c.feeBps / 100}% sur la sortie (moins avec du TACO en solde)`, check: () => true};
     },
   },
+
+  // WaxOnEdge : l'API renvoie des transferts prêts à signer (parfois plusieurs, routes divisées entre DEX).
+  // Tout vient d'un serveur tiers : chaque destination doit être dans la liste autorisée, sinon la route est ignorée.
+  woe: {
+    label: "WaxOnEdge",
+    async loadTokens() { return []; },
+    async quote({tin, tout, amount, slipPct, receiver}) {
+      const c = ADAPTERS_CONFIG.woe;
+      const params = new URLSearchParams({
+        token_in: `${tin.sym}_${tin.contract}`, token_out: `${tout.sym}_${tout.contract}`,
+        amount_in: String(amount), slippage: String(Math.round(slipPct * 100)), receiver,
+        split_max_routes: "4", filter_exchange: "", filter_type: "", chain: "wax",
+      });
+      const r = await fetch(`${c.api}/api/swap/routes?${params}`).then(r => r.json());
+      const route = Array.isArray(r) ? r[0] : null;
+      if (!route || !Array.isArray(route.actions) || !route.actions.length) throw new Error("Aucune route");
+      const out = parseFloat(route.amount_received), min = parseFloat(route.minimum_received);
+      if (!(out > 0) || !(min > 0) || min > out) throw new Error("Réponse invalide");
+      let total = 0;
+      for (const a of route.actions) {
+        if (!c.allowed.includes(a.to)) throw new Error(`Destination ${a.to} non autorisée : route ignorée`);
+        const q = parseAsset(String(a.quantity));
+        if (q.sym !== tin.sym || !(q.amount > 0)) throw new Error("Quantité inattendue : route ignorée");
+        if (typeof a.memo !== "string" || a.memo.length > 256) throw new Error("Mémo inattendu : route ignorée");
+        total += q.amount;
+      }
+      if (total < amount * 0.99 || total > amount * 1.0001) throw new Error("Montants incohérents : route ignorée");
+      const fees = (Number(route.fees) || 0) + (Number(route.platform_fees) || 0); // en points de base (÷100 = %)
+      return {out, minOut: `${min.toFixed(tout.dec)} ${tout.sym}`, impact: null,
+              // plusieurs transferts possibles : l'exécution de ce type de route n'est pas activée
+              actions: route.actions.map(a => ({to: a.to, quantity: String(a.quantity), memo: a.memo})),
+              memo: route.actions[0].memo, to: route.actions[0].to,
+              detail: `${route.actions.length} transfert(s) · frais ${(fees / 100).toFixed(2)}%`, check: () => true};
+    },
+  },
 };
 
 /* ====================== AGRÉGATEUR ====================== */
@@ -460,6 +500,7 @@ async function balanceOf(t) {
 
 // Envoie UNE étape : contrôles finaux puis transfert vers le contrat de swap
 async function sendLeg(leg, tinTok, amount) {
+  if (leg.actions) throw new Error("Route multi-transferts non activée : choisissez une autre route.");
   if (!leg.check(String(session.actor))) throw new Error("Mémo incohérent avec votre compte : swap annulé.");
   if (!["swap.alcor", "swap.box", "swap.taco"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
   const quantity = `${amount.toFixed(tinTok.dec)} ${tinTok.sym}`;
