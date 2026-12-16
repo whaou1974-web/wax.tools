@@ -111,7 +111,7 @@ const ADAPTERS_CONFIG = {
   // Sources secondaires (constante sx.defibox + dépôt tiers), non confirmé par moi sur la chaîne : bêta.
   defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
   // Taco : devis affichés pour comparaison. Exécution bloquée tant que verified:false (frais et mémo à confirmer par un test).
-  taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 50},
+  taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 30}, // 0,3 % = pire cas (0,1 % pool + 0,2 % équipe sans TACO en solde)
 };
 
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
@@ -279,8 +279,9 @@ const adapters = {
       const a = this.ext(p.pool1), b = this.ext(p.pool2);
       const [rin, rout] = same(a, tin) ? [a, b] : [b, a];
       // Mesuré sur une vraie transaction (compte avec TACO en staking) : formule x*y=k sans frais sur l'entrée,
-      // puis commission de 0,10 % retenue sur la SORTIE. Ici on garde une valeur plus prudente (feeBps) car
-      // le taux dépend du staking TACO du compte.
+      // puis commission de 0,10 % (part du pool) retenue sur la SORTIE ; la part équipe est payée en TACO
+      // depuis wallet.taco si le compte en détient, sinon retenue sur la sortie (total 0,3 %, d'après la doc Taco).
+      // On garde le pire cas (feeBps) pour que le minimum reçu du mémo reste atteignable.
       const raw = (amount * rout.amount) / (rin.amount + amount);
       const out = raw * (1 - c.feeBps / 10000);
       const minUnits = Math.floor(out * (1 - slipPct / 100) * Math.pow(10, tout.dec));
@@ -288,7 +289,7 @@ const adapters = {
       const minStr = (minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec);
       const impact = (1 - (out / amount) / (rout.amount / rin.amount)) * 100;
       return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
-              detail: `paire ${p.id} · frais estimés ${c.feeBps / 100}% sur la sortie`, check: () => true};
+              detail: `paire ${p.id} · frais max ${c.feeBps / 100}% sur la sortie (moins avec du TACO en solde)`, check: () => true};
     },
   },
 };
