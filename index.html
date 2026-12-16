@@ -110,13 +110,14 @@ const ADAPTERS_CONFIG = {
   // Defibox sur WAX : contrat swap.box, mémo "swap,<min_units_entiers>,<pairId>".
   // Sources secondaires (constante sx.defibox + dépôt tiers), non confirmé par moi sur la chaîne : bêta.
   defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
-  // Taco : swap.taco, format d'action inconnu -> non implémenté.
-  taco:    {enabled: false, verified: false, contract: "swap.taco"},
+  // Taco : devis affichés pour comparaison. Exécution bloquée tant que verified:false (frais et mémo à confirmer par un test).
+  taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 50},
 };
 
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 06:09", text: "Taco ajouté en comparaison : son prix s'affiche à côté d'Alcor et Defibox (exécution pas encore activée)."},
   {at: "2026-12-16 00:48", text: "Routes en 2 étapes entre Alcor et Defibox (via WAX ou un stablecoin), avec affichage du chemin suivi par vos fonds."},
   {at: "2026-12-16 00:43", text: "Raccourcis stablecoins (USDC, USDT) pour recevoir directement un stable."},
   {at: "2026-12-16 00:23", text: "Ajout de ce journal des mises à jour."},
@@ -242,10 +243,50 @@ const adapters = {
     },
   },
 
+  // Taco : AMM x*y=k. Swap = transfert vers swap.taco, mémo = "<minimum reçu> <SYM>@<contrat>"
+  // (relevé sur une vraie transaction : "0.20110869 WAX@eosio.token"). Frais inconnus (liés au staking TACO) :
+  // valeur prudente dans la config. Comparaison seulement tant que verified === false.
   taco: {
     label: "Taco",
-    async loadTokens() { return []; },
-    async quote() { throw new Error("Non implémenté (format d'action inconnu)"); },
+    pairs: null, black: null,
+    ext(e) { const a = parseAsset(e.quantity); return {sym: a.sym, dec: a.dec, amount: a.amount, contract: e.contract}; },
+    async load() {
+      const c = ADAPTERS_CONFIG.taco;
+      if (!this.pairs) {
+        const [pairs, black] = await Promise.all([
+          tableRows(c.contract, c.contract, "pairs"),
+          tableRows(c.contract, c.contract, "blacklist").catch(() => []),
+        ]);
+        this.pairs = pairs; this.black = new Set(black.map(b => b.contract));
+      }
+      return this.pairs;
+    },
+    async loadTokens() {
+      const pairs = await this.load();
+      return pairs.flatMap(p => [this.ext(p.pool1), this.ext(p.pool2)])
+        .filter(t => !this.black.has(t.contract)).map(t => ({sym: t.sym, contract: t.contract, dec: t.dec}));
+    },
+    async quote({tin, tout, amount, slipPct}) {
+      const c = ADAPTERS_CONFIG.taco;
+      const pairs = await this.load();
+      if (this.black.has(tin.contract) || this.black.has(tout.contract)) throw new Error("Token en liste noire Taco");
+      const same = (e, t) => e.sym === t.sym && e.contract === t.contract;
+      const p = pairs.find(p => {
+        const a = this.ext(p.pool1), b = this.ext(p.pool2);
+        return (same(a, tin) && same(b, tout)) || (same(b, tin) && same(a, tout));
+      });
+      if (!p) throw new Error("Pas de paire directe");
+      const a = this.ext(p.pool1), b = this.ext(p.pool2);
+      const [rin, rout] = same(a, tin) ? [a, b] : [b, a];
+      const inFee = amount * (1 - c.feeBps / 10000);
+      const out = (inFee * rout.amount) / (rin.amount + inFee);
+      const minUnits = Math.floor(out * (1 - slipPct / 100) * Math.pow(10, tout.dec));
+      if (!(minUnits >= 1) || !Number.isSafeInteger(minUnits)) throw new Error("Montant trop faible");
+      const minStr = (minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec);
+      const impact = (1 - (out / amount) / (rout.amount / rin.amount)) * 100;
+      return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
+              detail: `paire ${p.id} · frais estimés ${c.feeBps / 100}%`, check: () => true};
+    },
   },
 };
 
@@ -416,7 +457,7 @@ async function balanceOf(t) {
 // Envoie UNE étape : contrôles finaux puis transfert vers le contrat de swap
 async function sendLeg(leg, tinTok, amount) {
   if (!leg.check(String(session.actor))) throw new Error("Mémo incohérent avec votre compte : swap annulé.");
-  if (!["swap.alcor", "swap.box"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
+  if (!["swap.alcor", "swap.box", "swap.taco"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
   const quantity = `${amount.toFixed(tinTok.dec)} ${tinTok.sym}`;
   const res = await session.transact({action: {
     account: tinTok.contract, name: "transfer", authorization: [session.permissionLevel],
