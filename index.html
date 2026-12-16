@@ -138,7 +138,7 @@ const ADAPTERS_CONFIG = {
   // Sources secondaires (constante sx.defibox + dépôt tiers), non confirmé par moi sur la chaîne : bêta.
   defibox: {enabled: true,  verified: true,  beta: true, contract: "swap.box", maxSlipPct: 3},
   // Taco : devis affichés pour comparaison. Exécution bloquée tant que verified:false (frais et mémo à confirmer par un test).
-  taco:    {enabled: true,  verified: false, beta: true, contract: "swap.taco", feeBps: 30}, // 0,3 % = pire cas (0,1 % pool + 0,2 % équipe sans TACO en solde)
+  taco:    {enabled: true,  verified: true,  beta: true, contract: "swap.taco", feeBps: 30}, // 0,3 % = pire cas, confirmé sur tx réelle d'un compte sans TACO (0,2 % équipe sur l'entrée + 0,1 % pool)
   // Routeur WaxOnEdge / NeftyBlocks : DÉSACTIVÉ (le site WaxOnEdge a fermé, l'API n'est plus garantie ; un domaine
   // abandonné pourrait être repris par un tiers). Réactiver seulement après accord et vérification de l'API.
   // Réponse lue d'après le code du composant : non testée ici -> comparaison seulement (verified:false).
@@ -149,6 +149,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 17:05", text: "Taco peut maintenant être exécuté (bêta) : frais vérifiés sur une transaction réelle, environ 0,3 % sans TACO en solde."},
   {at: "2026-12-16 12:50", text: "Les tokens les plus actifs (liquidité la plus élevée) sont maintenant affichés en premier dans les listes et les résultats de recherche."},
   {at: "2026-12-16 12:35", text: "Recherche de token (nom ou contrat) au-dessus de chaque liste, et affichage instantané des cours."},
   {at: "2026-12-16 12:10", text: "Nouveau panneau à droite : cours de chaque token du swap en WAX et en USD, avec graphique sur 24 h (l'historique se construit au fil des relevés, toutes les 5 minutes)."},
@@ -281,8 +282,9 @@ const adapters = {
   },
 
   // Taco : AMM x*y=k. Swap = transfert vers swap.taco, mémo = "<minimum reçu> <SYM>@<contrat>"
-  // (relevé sur une vraie transaction : "0.20110869 WAX@eosio.token"). Frais inconnus (liés au staking TACO) :
-  // valeur prudente dans la config. Comparaison seulement tant que verified === false.
+  // (relevé sur de vraies transactions : "0.20110869 WAX@eosio.token", "1.15455002 WAX@eosio.token").
+  // Frais mesurés sur un compte sans TACO (tx 197cf86d…) : 0,2 % de l'entrée envoyé à f.taco puis 0,1 % pool, soit ≈ 0,298 % au total.
+  // On garde 0,3 % comme pire cas ; avec du TACO en solde les frais sont plus bas, donc le minimum reçu reste atteignable.
   taco: {
     label: "Taco",
     pairs: null, black: null,

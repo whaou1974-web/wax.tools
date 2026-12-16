@@ -20,7 +20,7 @@ const json = (body: unknown, status = 200) =>
 
 const ACCOUNT = /^[a-z1-5.]{1,12}$/;
 const TX = /^[0-9a-f]{64}$/;
-const DEX_BY_CONTRACT: Record<string, string> = {"swap.alcor": "alcor", "swap.box": "defibox"};
+const DEX_BY_CONTRACT: Record<string, string> = {"swap.alcor": "alcor", "swap.box": "defibox", "swap.taco": "taco"};
 const HYPERION = ["https://api.waxsweden.org", "https://wax.eosusa.io"];
 
 // Limite par IP (mémoire de l'instance, suffisant contre un script naïf) : 20 requêtes / minute
