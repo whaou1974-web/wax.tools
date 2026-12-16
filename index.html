@@ -194,6 +194,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 23:40", text: "Multi swap : lien du bridge corrigé (ancienne adresse hors service). Routes WAX ↔ EOS via Alcor IBC Bridge et EOS ↔ Telos via UtilityX Bridge ; WAX ↔ Telos passe par EOS."},
   {at: "2026-12-16 23:30", text: "Multi swap : diagnostic IBC en lecture seule, qui repère les contrats du bridge sur WAX, EOS, Telos et UX (rien n'est signé)."},
   {at: "2026-12-16 23:30", text: "Nouvel onglet Multi swap : guide de route entre chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX) via le bridge Antelope IBC, avec le swap sur la chaîne d'arrivée."},
   {at: "2026-12-16 23:05", text: "Slippage réglable par étape dans le détail de la route, et pastilles de couleur pour reconnaître chaque DEX."},
@@ -981,8 +982,30 @@ const MS_CHAINS = {
   telos: {name: "Telos",      native: "TLOS"},
   ux:    {name: "UX Network", native: "UX"},
 };
-const MS_IBC = "https://ibc.uxnetwork.io/";
 const MS_DEX = "https://alcor.exchange/";
+/* Interfaces de bridge Antelope IBC citées dans des guides publics (Alcor, Genpool). Leur disponibilité actuelle n'est pas
+   vérifiée par wax.tools : une paire absente de cette liste n'a donc pas d'interface connue ici. */
+const MS_BRIDGES = [
+  {a: "wax", b: "eos",   name: "Alcor IBC Bridge", url: "https://alcor.exchange/bridge",
+   note: "Choisissez les deux chaînes, connectez les deux wallets, puis « Transfer and Prove »."},
+  {a: "eos", b: "telos", name: "UtilityX Bridge",  url: "https://www.utilityx.io/bridge",
+   note: "Anchor sur les deux chaînes : une signature sur chacune, la seconde une fois la finalité atteinte."},
+];
+function msPath(from, to) {   // plus court chemin entre deux chaînes, en liaisons de bridge
+  const seen = new Set([from]); let queue = [[from, []]];
+  while (queue.length) {
+    const next = [];
+    for (const [cur, hops] of queue) {
+      if (cur === to) return hops;
+      for (const b of MS_BRIDGES) {
+        const other = b.a === cur ? b.b : b.b === cur ? b.a : null;
+        if (other && !seen.has(other)) { seen.add(other); next.push([other, [...hops, {bridge: b, from: cur, to: other}]]); }
+      }
+    }
+    queue = next;
+  }
+  return null;
+}
 
 function msLink(label, href) {
   const a = document.createElement("a");
@@ -1009,20 +1032,24 @@ function renderMultiswap() {
     wrap.append(p, from === "wax" ? msLink("Ouvrir Swap WAX", "#swap") : msLink("Ouvrir un DEX", MS_DEX));
     return void box.append(wrap);
   }
-  const viaWax = from !== "wax" && to !== "wax";
+  const hops = msPath(from, to);
+  if (!hops) {
+    const p = document.createElement("p"); p.className = "mut";
+    p.textContent = `Aucune interface de bridge connue ici entre ${A.name} et ${B.name}. L'ancienne interface de référence ibc.uxnetwork.io n'est plus accessible.`;
+    wrap.append(p);
+    return void box.append(wrap);
+  }
   const ol = document.createElement("ol");
   ol.append(msStep(
-    `Sur ${A.name} : obtenez le token à envoyer (tokens natifs des membres de l'IBC : ${Object.values(MS_CHAINS).map(c => c.native).join(", ")}).`,
+    `Sur ${A.name} : obtenez le token à envoyer (tokens listés par le bridge, souvent EOS, TLOS, WAX ou des stablecoins).`,
     from === "wax" ? "Swap WAX permet de changer vos tokens WAX avant le transfert." : "Utilisez un DEX de la chaîne si besoin (vérifiez que la chaîne y est listée).",
     [from === "wax" ? msLink("Ouvrir Swap WAX", "#swap") : msLink("Ouvrir un DEX", MS_DEX)]
   ));
-  ol.append(msStep(
-    `Bridge ${A.name} → ${B.name} avec Antelope IBC.`,
-    viaWax
-      ? "Les liaisons IBC publiées partent de WAX. Si l'interface propose directement cette paire, utilisez-la ; sinon passez par WAX (deux transferts). À vérifier sur l'interface du bridge."
-      : "Connectez Anchor sur le site du bridge : la signature s'y fait, pas sur wax.tools. Testez avec un petit montant.",
-    [msLink("Ouvrir le bridge IBC", MS_IBC)]
-  ));
+  hops.forEach((h, i) => ol.append(msStep(
+    `Bridge ${MS_CHAINS[h.from].name} → ${MS_CHAINS[h.to].name} avec ${h.bridge.name}.`,
+    `${h.bridge.note} La signature se fait dans votre wallet sur le site du bridge, pas ici. Testez avec un petit montant.${hops.length > 1 && i === 0 ? " Cette route demande plusieurs transferts : attendez la fin de chacun." : ""}`,
+    [msLink(`Ouvrir ${h.bridge.name}`, h.bridge.url)]
+  )));
   ol.append(msStep(
     `Sur ${B.name} : échangez le token reçu contre celui que vous voulez.`,
     to === "wax" ? "Swap WAX compare Alcor, Defibox et Taco." : "Utilisez un DEX de la chaîne (vérifiez que la chaîne y est listée).",

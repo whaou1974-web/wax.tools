@@ -47,8 +47,9 @@ Sans GitHub : `npm i -g vercel` puis `vercel --prod` dans le dossier.
 ## Multi swap (bêta)
 
 - Onglet `#multiswap` : guide de route entre les chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX).
-- Aucune transaction n'est signée par wax.tools pour le transfert entre chaînes : le bridge utilisé est Antelope IBC (interface de référence https://ibc.uxnetwork.io/, compatible Anchor). Aucun bridge maison : un bridge détient des fonds et demande des contrats audités.
-- Les liaisons IBC publiées relient WAX à EOS, Telos et UX. Une route EOS ↔ Telos ↔ UX passe donc par WAX tant que l'interface ne propose pas la paire directe (à vérifier).
+- Aucune transaction n'est signée par wax.tools pour le transfert entre chaînes : l'onglet renvoie vers des interfaces de bridge Antelope IBC existantes. Aucun bridge maison : un bridge détient des fonds et demande des contrats audités.
+- Interfaces listées (`MS_BRIDGES` dans `index.html`), issues de guides publics et dont la disponibilité actuelle n'est pas vérifiée : Alcor IBC Bridge (WAX ↔ EOS, https://alcor.exchange/bridge) et UtilityX Bridge (EOS ↔ Telos, https://www.utilityx.io/bridge). WAX ↔ Telos passe par EOS (deux transferts).
+- UX Network : aucune interface connue. L'ancienne interface de référence ibc.uxnetwork.io ne résout plus (DNS introuvable, constaté le 16/12/2026).
 - Le format de mémo et les contrats IBC ne sont pas confirmés ici : intégrer l'exécution directe dans l'app demande de les vérifier sur la chaîne, comme pour Defibox.
 
 ## Audit de sécurité (16/12/2026)
