@@ -42,6 +42,11 @@
   #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
   [data-view][hidden]{display:none}
   .route .path{color:var(--fg);opacity:.85;margin-top:2px}
+  .ms{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
+  .ms ol{margin:0 0 10px;padding-left:20px;display:grid;gap:10px;font-size:14px}
+  .ms .note{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+  .ms .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .ms a.btn{padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-decoration:none;font-size:13px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chips button{padding:5px 10px;font-size:12px;font-weight:500;border-radius:999px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
   .chips button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
@@ -96,6 +101,7 @@
   <!-- Onglets : pour ajouter un outil, ajoute un lien ici et une <section data-view="nom"> plus bas -->
   <nav id="tabs">
     <a href="#swap" data-tab="swap">Swap WAX</a>
+    <a href="#multiswap" data-tab="multiswap">Multi swap</a>
   </nav>
 
   <section data-view="swap">
@@ -118,6 +124,20 @@
   <div id="detail"></div>
   <button id="go" disabled>Swap</button>
   <div id="msg"></div>
+  </section>
+
+  <section data-view="multiswap" hidden>
+  <div class="box">
+    <label for="msFrom">Chaîne de départ</label>
+    <div class="row"><select id="msFrom"></select></div>
+  </div>
+  <button class="ghost flip" id="msFlip" title="Inverser">⇅</button>
+  <div class="box">
+    <label for="msTo">Chaîne d'arrivée</label>
+    <div class="row"><select id="msTo"></select></div>
+  </div>
+  <div id="msRoute"></div>
+  <p class="mut">Bêta : guide de route entre chaînes Antelope compatibles Anchor. Le transfert entre chaînes passe par un bridge existant (Antelope IBC) : la signature se fait dans Anchor sur le site du bridge, jamais ici. Faites un petit test avant un gros montant.</p>
   </section>
 
 </main>
@@ -167,6 +187,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 23:30", text: "Nouvel onglet Multi swap : guide de route entre chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX) via le bridge Antelope IBC, avec le swap sur la chaîne d'arrivée."},
   {at: "2026-12-16 23:05", text: "Slippage réglable par étape dans le détail de la route, et pastilles de couleur pour reconnaître chaque DEX."},
   {at: "2026-12-16 22:40", text: "Détail de la route choisie : schéma du chemin, minimum reçu, taux, impact de prix, frais, et tableau par étape (liquidité, prix, montants)."},
   {at: "2026-12-16 17:40", text: "Nouvelles routes : toutes les combinaisons Alcor, Taco et Defibox, en 1, 2 ou 3 étapes. Seules les routes réellement possibles pour le montant saisi sont affichées, avec le chemin suivi par vos fonds."},
@@ -942,6 +963,73 @@ for (const c of CHANGELOG) {
   t.textContent = `${d.split("-").reverse().join("/")} ${h}`; t.dateTime = c.at.replace(" ", "T");
   s.textContent = c.text; li.append(t, s); $("log").append(li);
 }
+
+/* ====================== MULTI SWAP (guide multi-chaînes) ======================
+   Aucune transaction n'est signée ici : le transfert entre chaînes passe par un bridge
+   existant (Antelope IBC, interface compatible Anchor). Seules des URLs fixes sont utilisées. */
+const MS_CHAINS = {
+  wax:   {name: "WAX",        native: "WAX"},
+  eos:   {name: "EOS",        native: "EOS"},
+  telos: {name: "Telos",      native: "TLOS"},
+  ux:    {name: "UX Network", native: "UX"},
+};
+const MS_IBC = "https://ibc.uxnetwork.io/";
+const MS_DEX = "https://alcor.exchange/";
+
+function msLink(label, href) {
+  const a = document.createElement("a");
+  a.className = "btn"; a.textContent = label; a.href = href;
+  if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  return a;
+}
+function msStep(text, note, links) {
+  const li = document.createElement("li");
+  li.append(document.createTextNode(text));
+  if (note) { const n = document.createElement("span"); n.className = "note"; n.textContent = note; li.append(n); }
+  if (links?.length) { const d = document.createElement("div"); d.className = "acts"; d.append(...links); li.append(d); }
+  return li;
+}
+function renderMultiswap() {
+  const from = $("msFrom").value, to = $("msTo").value, box = $("msRoute");
+  box.replaceChildren();
+  if (!MS_CHAINS[from] || !MS_CHAINS[to]) return;
+  const A = MS_CHAINS[from], B = MS_CHAINS[to];
+  const wrap = document.createElement("div"); wrap.className = "ms";
+  if (from === to) {
+    const p = document.createElement("p"); p.className = "mut";
+    p.textContent = "Même chaîne : pas de bridge nécessaire.";
+    wrap.append(p, from === "wax" ? msLink("Ouvrir Swap WAX", "#swap") : msLink("Ouvrir un DEX", MS_DEX));
+    return void box.append(wrap);
+  }
+  const viaWax = from !== "wax" && to !== "wax";
+  const ol = document.createElement("ol");
+  ol.append(msStep(
+    `Sur ${A.name} : obtenez le token à envoyer (tokens natifs des membres de l'IBC : ${Object.values(MS_CHAINS).map(c => c.native).join(", ")}).`,
+    from === "wax" ? "Swap WAX permet de changer vos tokens WAX avant le transfert." : "Utilisez un DEX de la chaîne si besoin (vérifiez que la chaîne y est listée).",
+    [from === "wax" ? msLink("Ouvrir Swap WAX", "#swap") : msLink("Ouvrir un DEX", MS_DEX)]
+  ));
+  ol.append(msStep(
+    `Bridge ${A.name} → ${B.name} avec Antelope IBC.`,
+    viaWax
+      ? "Les liaisons IBC publiées partent de WAX. Si l'interface propose directement cette paire, utilisez-la ; sinon passez par WAX (deux transferts). À vérifier sur l'interface du bridge."
+      : "Connectez Anchor sur le site du bridge : la signature s'y fait, pas sur wax.tools. Testez avec un petit montant.",
+    [msLink("Ouvrir le bridge IBC", MS_IBC)]
+  ));
+  ol.append(msStep(
+    `Sur ${B.name} : échangez le token reçu contre celui que vous voulez.`,
+    to === "wax" ? "Swap WAX compare Alcor, Defibox et Taco." : "Utilisez un DEX de la chaîne (vérifiez que la chaîne y est listée).",
+    [to === "wax" ? msLink("Ouvrir Swap WAX", "#swap") : msLink("Ouvrir un DEX", MS_DEX)]
+  ));
+  wrap.append(ol);
+  box.append(wrap);
+}
+for (const sel of [$("msFrom"), $("msTo")]) {
+  for (const [k, c] of Object.entries(MS_CHAINS)) sel.append(new Option(c.name, k));
+  sel.addEventListener("change", renderMultiswap);
+}
+$("msTo").value = "eos";
+$("msFlip").onclick = () => { const a = $("msFrom").value; $("msFrom").value = $("msTo").value; $("msTo").value = a; renderMultiswap(); };
+renderMultiswap();
 
 // Routage des onglets par #hash (vue par défaut : swap)
 function showTab() {
