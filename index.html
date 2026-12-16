@@ -44,6 +44,7 @@
   .route .path{color:var(--fg);opacity:.85;margin-top:2px}
   .ms{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
   .ms ol{margin:0 0 10px;padding-left:20px;display:grid;gap:10px;font-size:14px}
+  #msDiagOut{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut);margin:10px 0 0}
   .ms .note{display:block;color:var(--mut);font-size:12px;margin-top:2px}
   .ms .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .ms a.btn{padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-decoration:none;font-size:13px}
@@ -138,6 +139,12 @@
   </div>
   <div id="msRoute"></div>
   <p class="mut">Bêta : guide de route entre chaînes Antelope compatibles Anchor. Le transfert entre chaînes passe par un bridge existant (Antelope IBC) : la signature se fait dans Anchor sur le site du bridge, jamais ici. Faites un petit test avant un gros montant.</p>
+  <details class="ms">
+    <summary>Diagnostic IBC (lecture seule)</summary>
+    <p class="mut">Interroge les nœuds publics de chaque chaîne depuis votre navigateur pour repérer les contrats IBC (pont, wrap.lock). Aucune signature, aucun envoi, aucune donnée enregistrée.</p>
+    <div class="acts"><button class="ghost" id="msDiag">Lancer le diagnostic</button><button class="ghost" id="msCopy" hidden>Copier le résultat</button></div>
+    <pre id="msDiagOut"></pre>
+  </details>
   </section>
 
 </main>
@@ -187,6 +194,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 23:30", text: "Multi swap : diagnostic IBC en lecture seule, qui repère les contrats du bridge sur WAX, EOS, Telos et UX (rien n'est signé)."},
   {at: "2026-12-16 23:30", text: "Nouvel onglet Multi swap : guide de route entre chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX) via le bridge Antelope IBC, avec le swap sur la chaîne d'arrivée."},
   {at: "2026-12-16 23:05", text: "Slippage réglable par étape dans le détail de la route, et pastilles de couleur pour reconnaître chaque DEX."},
   {at: "2026-12-16 22:40", text: "Détail de la route choisie : schéma du chemin, minimum reçu, taux, impact de prix, frais, et tableau par étape (liquidité, prix, montants)."},
@@ -1023,6 +1031,69 @@ function renderMultiswap() {
   wrap.append(ol);
   box.append(wrap);
 }
+/* Diagnostic IBC : lecture seule (get_info, get_abi, get_table_rows). Les noms sont des CANDIDATS à confirmer,
+   pas une configuration : rien n'est signé ni envoyé à partir de ce résultat. */
+const MS_DIAG = {
+  chains: {
+    WAX:   "https://wax.greymass.com",
+    EOS:   "https://eos.greymass.com",
+    Telos: "https://mainnet.telos.net",
+    UX:    "https://api.uxnetwork.io",
+  },
+  candidates: ["antelopeibc", "ibc.prove", "ibc.wl.eos", "ibc.wl.tlos", "ibc.wl.ux", "ibc.wl.wax",
+               "antelopewlk1", "antelopewlk2", "antelopewlk3", "antelopewlk4"],
+};
+async function msRpc(base, path, body) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(base + path, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body), signal: ctl.signal});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const msRole = a => a.includes("checkproofe") ? "pont IBC" : a.includes("withdrawa") ? "wrap.lock" : a.includes("issuea") ? "wrap.token" : "autre contrat";
+const msShort = o => { const s = JSON.stringify(o); return s.length > 300 ? s.slice(0, 300) + "…" : s; };
+async function msDiagChain(label, base) {
+  const L = [`# ${label} (${base})`];
+  try {
+    const info = await msRpc(base, "/v1/chain/get_info", {});
+    L.push(`  nœud OK, bloc irréversible ${info.last_irreversible_block_num}`);
+  } catch (e) { L.push(`  nœud injoignable : ${e.message}`); return L.join("\n"); }
+  const res = await Promise.all(MS_DIAG.candidates.map(async name => {
+    try {
+      const abi = await msRpc(base, "/v1/chain/get_abi", {account_name: name});
+      const actions = (abi.abi?.actions ?? []).map(a => a.name);
+      if (!actions.length) return `  ${name} : compte sans ABI`;
+      const role = msRole(actions);
+      let extra = "";
+      if (role === "wrap.lock") {
+        for (const table of ["global", "contractmap"]) {
+          try { extra += `\n      ${table} : ${msShort((await msRpc(base, "/v1/chain/get_table_rows", {code: name, scope: name, table, json: true, limit: 20})).rows)}`; }
+          catch (e) { extra += `\n      ${table} : illisible (${e.message})`; }
+        }
+      }
+      return `  ${name} : ${role} (actions : ${actions.slice(0, 12).join(", ")})${extra}`;
+    } catch (e) { return null; }   // compte absent ou nœud qui refuse : non listé
+  }));
+  const found = res.filter(Boolean);
+  L.push(found.length ? found.join("\n") : "  aucun contrat candidat trouvé");
+  return L.join("\n");
+}
+$("msDiag").onclick = async () => {
+  const out = $("msDiagOut"), btn = $("msDiag");
+  btn.disabled = true; $("msCopy").hidden = true; out.textContent = "Analyse en cours…";
+  try {
+    const parts = await Promise.all(Object.entries(MS_DIAG.chains).map(([l, b]) => msDiagChain(l, b)));
+    out.textContent = parts.join("\n\n");
+    $("msCopy").hidden = false;
+  } catch (e) { out.textContent = "Diagnostic impossible : " + (e.message || e); }
+  finally { btn.disabled = false; }
+};
+$("msCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("msDiagOut").textContent); $("msCopy").textContent = "Copié ✔"; }
+  catch { $("msCopy").textContent = "Copie impossible : sélectionnez le texte"; }
+};
+
 for (const sel of [$("msFrom"), $("msTo")]) {
   for (const [k, c] of Object.entries(MS_CHAINS)) sel.append(new Option(c.name, k));
   sel.addEventListener("change", renderMultiswap);
