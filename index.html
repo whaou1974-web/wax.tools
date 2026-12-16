@@ -66,6 +66,20 @@
   .find{width:100%;margin-bottom:8px;font-size:14px;padding:8px 10px}
   select[size]:not([size="1"]){width:100%;margin-top:6px}
   .row.listing{flex-wrap:wrap}
+  #detail{margin:0 0 12px}
+  .dt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+  .dt h3{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
+  .flow .pill{padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
+  .flow .dex{padding:3px 9px;border-radius:8px;background:var(--acc);color:#111;font-weight:700}
+  .flow .arrow{color:var(--mut)}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+  .kv span:nth-child(odd){color:var(--mut)} .kv span:nth-child(even){text-align:right}
+  .kv .sub{padding-left:10px}
+  .sc{overflow-x:auto}
+  .sc table{border-collapse:collapse;width:100%;min-width:430px;font-variant-numeric:tabular-nums}
+  .sc th{color:var(--mut);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+  .sc td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 </style>
 </head>
 <body>
@@ -98,6 +112,7 @@
 
   <div class="slip">Slippage max (%) <input id="slip" value="0.5" inputmode="decimal"></div>
   <div id="routes" class="mut">Choisissez deux tokens et un montant.</div>
+  <div id="detail"></div>
   <button id="go" disabled>Swap</button>
   <div id="msg"></div>
   </section>
@@ -149,6 +164,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-16 22:40", text: "Détail de la route choisie : schéma du chemin, minimum reçu, taux, impact de prix, frais, et tableau par étape (liquidité, prix, montants)."},
   {at: "2026-12-16 17:40", text: "Nouvelles routes : toutes les combinaisons Alcor, Taco et Defibox, en 1, 2 ou 3 étapes. Seules les routes réellement possibles pour le montant saisi sont affichées, avec le chemin suivi par vos fonds."},
   {at: "2026-12-16 17:05", text: "Taco peut maintenant être exécuté (bêta) : frais vérifiés sur une transaction réelle, environ 0,3 % sans TACO en solde."},
   {at: "2026-12-16 12:50", text: "Les tokens les plus actifs (liquidité la plus élevée) sont maintenant affichés en premier dans les listes et les résultats de recherche."},
@@ -200,6 +216,7 @@ const adapters = {
     label: "Alcor",
     async loadTokens() {
       const rows = await tableRows(ADAPTERS_CONFIG.alcor.contract, ADAPTERS_CONFIG.alcor.contract, "pools");
+      this.byId = new Map(rows.map(r => [String(r.id), r]));
       const out = [];
       for (const p of rows) {
         if (p.active === false) continue;
@@ -226,6 +243,13 @@ const adapters = {
       const impact = parseFloat(q.priceImpact);
       return {out, minOut: `${memoMin} ${memoSym}`, memo: q.memo, to: c.contract, impact: Number.isFinite(impact) ? impact : null,
               detail: `pools ${pools} · impact ${Number.isFinite(impact) ? impact : "?"}%`,
+              info: (() => {
+                const list = pools.split(",").map(id => this.byId?.get(id)).filter(Boolean);
+                const fee = list.reduce((a, r) => a + (Number(r.fee) || 0) / 10000, 0); // fee en millionièmes : 3000 = 0,30 %
+                return {feePct: list.length ? fee : null,
+                        pools: pools.split(",").map(id => { const r = this.byId?.get(id);
+                          return {liq: r ? `${r.tokenA.quantity} / ${r.tokenB.quantity}` : `pool ${id}`, spot: null}; })};
+              })(),
               // contrôlé juste avant la signature : le destinataire du mémo doit être le compte connecté
               check: actor => memoReceiver === actor};
     },
@@ -278,6 +302,7 @@ const adapters = {
       return {out, minOut: `${(minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec)} ${tout.sym}`,
               memo: `swap,${minUnits},${p.id}`, to: c.contract, impact,
               detail: `paire ${p.id} · frais ${feeBps / 100}% · impact ${impact.toFixed(2)}%`,
+              info: {feePct: feeBps / 100, pools: [{liq: `${rin.amount} ${rin.sym} / ${rout.amount} ${rout.sym}`, spot: rout.amount / rin.amount}]},
               check: () => true};
     },
   },
@@ -329,7 +354,9 @@ const adapters = {
       const minStr = (minUnits / Math.pow(10, tout.dec)).toFixed(tout.dec);
       const impact = (1 - (out / amount) / (rout.amount / rin.amount)) * 100;
       return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
-              detail: `paire ${p.id} · frais max ${c.feeBps / 100}% sur la sortie (moins avec du TACO en solde)`, check: () => true};
+              detail: `paire ${p.id} · frais max ${c.feeBps / 100}% sur la sortie (moins avec du TACO en solde)`,
+              info: {feePct: c.feeBps / 100, feeMax: true, pools: [{liq: `${rin.amount} ${rin.sym} / ${rout.amount} ${rout.sym}`, spot: rout.amount / rin.amount}]},
+              check: () => true};
     },
   },
 
@@ -487,7 +514,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
     for (let i = 0; i < dexes.length; i++) {
       const q = await quoteLeg(dexes[i], cur, toks[i], amt);
       if (!q) return null;
-      legs.push({...q, name: dexes[i], label: adapters[dexes[i]].label, toTok: toks[i]});
+      legs.push({...q, name: dexes[i], label: adapters[dexes[i]].label, toTok: toks[i], from: cur, amtIn: amt});
       imp = Math.max(imp, q.impact ?? 0);
       cur = toks[i];
       if (i < dexes.length - 1) { amt = floorTo(q.out, cur.dec); if (!(amt > 0)) return null; }
@@ -500,6 +527,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
       detail: `${n} étapes via ${via.map(v => v.sym).join(" puis ")} · ${n} signatures`,
       path: `${tin.sym} ` + legs.map(l => `→ ${l.toTok.sym} (${l.label})`).join(" "),
       legs,
+      view: legs.map(l => ({label: l.label, tin: l.from, tout: l.toTok, amtIn: l.amtIn, out: l.out, info: l.info})),
     };
   });
   return (await Promise.all(jobs)).filter(Boolean);
@@ -508,7 +536,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
 async function refreshQuotes() {
   const my = ++reqId;
   cont = null; $("go").textContent = "Swap";
-  quotes = []; selected = null; $("go").disabled = true; $("out").value = "";
+  quotes = []; selected = null; $("go").disabled = true; $("out").value = ""; $("detail").innerHTML = "";
   const amount = parseFloat($("amt").value);
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
   if (!amount || amount <= 0 || !tin || !tout || tin === tout) { $("routes").textContent = "Choisissez deux tokens différents et un montant."; return; }
@@ -524,7 +552,8 @@ async function refreshQuotes() {
     try {
       const q = await a.quote({tin, tout, amount, slipPct, receiver});
       if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé (${q.impact.toFixed(1)} %) : route refusée`);
-      return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...q};
+      return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...q,
+              view: [{label: a.label, tin, tout, amtIn: amount, out: q.out, info: q.info}]};
     }
     catch (e) { return {name, label: a.label, error: e.message}; }
   }));
@@ -540,6 +569,7 @@ async function refreshQuotes() {
   selected = best;
   if (best) $("out").value = best.out.toFixed(tout.dec);
   render(ok, results.filter(r => r.error), best, tout);
+  showDetail(best);
   $("go").disabled = !(session && best);
 }
 
@@ -553,13 +583,48 @@ function render(ok, bad, best, tout) {
       <small>${esc(r.detail)}</small>
       <small class="path">Chemin : ${esc(r.path || `${tinTok.sym} → ${tout.sym} (${r.label})`)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
       <div style="text-align:right"><b>${esc(r.out.toFixed(tout.dec))}</b><small>min ${esc(r.minOut)}</small></div>`;
-    if (r.verified) d.onclick = () => { selected = r; $("out").value = r.out.toFixed(tout.dec);
+    if (r.verified) d.onclick = () => { selected = r; $("out").value = r.out.toFixed(tout.dec); showDetail(r);
       el.querySelectorAll(".route").forEach(x => x.classList.remove("sel")); d.classList.add("sel"); };
     el.appendChild(d);
   }
   if (ok.length > 1) el.insertAdjacentHTML("afterbegin", `<div class="mut" style="margin-bottom:6px">${ok.length} routes possibles : touchez celle de votre choix (la meilleure est présélectionnée).</div>`);
   if (!ok.length) el.insertAdjacentHTML("afterbegin", '<div class="err">Aucune route possible pour cette paire et ce montant.</div>');
   if (!session) el.insertAdjacentHTML("beforeend", '<div class="mut">Connectez votre wallet pour swapper.</div>');
+}
+
+/* ====================== DÉTAIL DE LA ROUTE CHOISIE ====================== */
+const nf = (x, d) => Number.isFinite(x) ? x.toLocaleString("fr-FR", {minimumFractionDigits: 0, maximumFractionDigits: d}) : "—";
+const pct = x => x == null ? "—" : `${x.toLocaleString("fr-FR", {maximumFractionDigits: 2, minimumFractionDigits: 2})} %`;
+function showDetail(r) {
+  const el = $("detail");
+  const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value), amount = parseFloat($("amt").value);
+  if (!r || !r.view || !tin || !tout || !(amount > 0)) { el.innerHTML = ""; return; }
+  const slip = Math.min(5, Math.max(0.05, parseFloat($("slip").value) || 0.5));
+  const fees = r.view.map(v => v.info?.feePct);
+  const feeKnown = fees.every(f => f != null), feeSum = fees.reduce((a, f) => a + (f ?? 0), 0);
+  const feeMax = r.view.some(v => v.info?.feeMax);
+  const rate = r.out / amount;
+  const flow = [`<span class="pill">${esc(nf(amount, tin.dec))} ${esc(tin.sym)}</span>`];
+  for (const v of r.view) flow.push(`<span class="arrow">→</span><span class="dex">${esc(v.label)}</span><span class="arrow">→</span><span class="pill">${esc(v === r.view[r.view.length - 1] ? nf(r.out, tout.dec) + " " : "")}${esc(v.tout.sym)}</span>`);
+  const rows = r.view.map(v => {
+    const px = v.out / v.amtIn;
+    const pools = (v.info?.pools || []).map(pl => `<div>${esc(pl.liq)}</div>`).join("") || "—";
+    return `<tr><td><b>${esc(v.label)}</b></td><td>${pools}</td>
+      <td>${esc(nf(px, 8))} ${esc(v.tout.sym)}/${esc(v.tin.sym)}<br><span class="mut">${esc(nf(1 / px, 8))} ${esc(v.tin.sym)}/${esc(v.tout.sym)}</span></td>
+      <td>${esc(nf(v.amtIn, v.tin.dec))} ${esc(v.tin.sym)}</td><td>${esc(nf(v.out, v.tout.dec))} ${esc(v.tout.sym)}</td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="dt"><h3>Détail de la route choisie : ${esc(r.label)}</h3>
+    <div class="flow">${flow.join("")}</div>
+    <div class="kv">
+      <span>Minimum reçu</span><span>${esc(r.minOut)}</span>
+      <span>Taux</span><span>${esc(nf(rate, 8))} ${esc(tout.sym)} par ${esc(tin.sym)}</span>
+      <span>Impact de prix</span><span>${r.impact != null ? esc(pct(r.impact)) : "—"}</span>
+      <span>Slippage max</span><span>${esc(pct(slip))}</span>
+      <span>Frais de swap${feeMax ? " (max)" : ""}</span><span>${feeKnown ? esc(pct(feeSum)) : "non lus"}</span>
+      <span class="sub">Frais plateforme wax.tools</span><span>0,00 %</span>
+    </div>
+    <div class="sc"><table><thead><tr><th>Échange</th><th>Liquidité</th><th>Prix</th><th>Vous envoyez</th><th>Vous recevez</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="mut" style="margin:8px 0 0">${r.view.length > 1 ? `${r.view.length} signatures : chaque étape est recotée avec le montant réellement reçu. ` : ""}Les frais Taco affichés sont le maximum (moins avec du TACO en solde).</p></div>`;
 }
 
 /* ====================== COURS DES TOKENS (panneau de droite) ====================== */
