@@ -9,8 +9,21 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding:16px}
   .layout{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start}
-  main{flex:1 1 320px;max-width:460px;min-width:0}
-  aside#market{flex:1 1 300px;max-width:400px;min-width:0}
+  main{flex:1 1 320px;max-width:980px;min-width:0}
+  /* Swap : colonne de gauche = tokens, colonne de droite = graphique du token en face */
+  .swapgrid{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);column-gap:16px;align-items:stretch}
+  .swapgrid>*{grid-column:1/-1}
+  #boxIn{grid-column:1;grid-row:1} #mkIn{grid-column:2;grid-row:1}
+  #flip{grid-column:1;grid-row:2;justify-self:center;margin:6px 0} #mkCtl{grid-column:2;grid-row:2}
+  #boxOut{grid-column:1;grid-row:3} #mkOut{grid-column:2;grid-row:3}
+  .swapgrid #go{max-width:460px}
+  .ctl{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+  @media (max-width:880px){
+    .swapgrid{grid-template-columns:minmax(0,1fr)}
+    .swapgrid>*{grid-column:1!important;grid-row:auto!important;order:7}
+    #boxIn{order:1}#mkIn{order:2}#flip{order:3}#mkCtl{order:4}#boxOut{order:5}#mkOut{order:6}
+    .swapgrid #go{max-width:none}
+  }
   header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
   h1{font-size:20px;margin:0}
   button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#111;font-weight:600}
@@ -67,6 +80,8 @@
   .mk .px{display:flex;gap:16px;margin:6px 0;font-size:14px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
   .mk .px span{color:var(--mut);font-size:12px;display:block}
   .mk svg{width:100%;height:auto;display:block}
+  .mk{display:flex;flex-direction:column;min-width:0}
+  .mk .chart{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
   .mk .empty{height:90px;display:flex;align-items:center;justify-content:center;text-align:center}
   .up{color:var(--ok)}.down{color:var(--err)}
   .find{width:100%;margin-bottom:8px;font-size:14px;padding:8px 10px}
@@ -105,20 +120,23 @@
     <a href="#multiswap" data-tab="multiswap">Multi swap</a>
   </nav>
 
-  <section data-view="swap">
-  <div class="box">
+  <section data-view="swap" class="swapgrid">
+  <div class="box" id="boxIn">
     <label>Vous payez</label>
     <input class="find" id="findIn" type="search" placeholder="Rechercher un token (nom ou contrat)" autocomplete="off" aria-label="Rechercher le token à payer">
     <div class="row"><input id="amt" inputmode="decimal" placeholder="0.0"><select id="tin"></select></div>
   </div>
   <button class="ghost flip" id="flip" title="Inverser">⇅</button>
-  <div class="box">
+  <div id="mkIn" class="mk"></div>
+  <div id="mkCtl" class="ctl"><span class="seg" id="period" aria-label="Période du graphique"><button data-h="1">1H</button><button data-h="4">4H</button><button class="on" data-h="24">1J</button><button data-h="720">1M</button></span><span class="seg" id="unit"><button class="on" data-u="wax">WAX</button><button data-u="usd">USD</button></span></div>
+  <div class="box" id="boxOut">
     <label>Vous recevez (meilleure route)</label>
     <input class="find" id="findOut" type="search" placeholder="Rechercher un token (nom ou contrat)" autocomplete="off" aria-label="Rechercher le token à recevoir">
     <div class="row"><input id="out" readonly placeholder="0.0"><select id="tout"></select></div>
     <div id="stables" class="chips" aria-label="Stablecoins"></div>
     <div id="stableWarn" class="warn"></div>
   </div>
+  <div id="mkOut" class="mk"></div>
 
   <div class="slip">Slippage max (%) <input id="slip" value="0.5" inputmode="decimal"></div>
   <div id="routes" class="mut">Choisissez deux tokens et un montant.</div>
@@ -148,12 +166,6 @@
   </section>
 
 </main>
-<aside id="market" data-view-aside="swap" aria-label="Cours des tokens">
-  <h2><span>Cours des tokens</span><span class="seg" id="unit"><button class="on" data-u="wax">WAX</button><button data-u="usd">USD</button></span></h2>
-  <div id="mkIn" class="mk"></div>
-  <div id="mkOut" class="mk"></div>
-  <p class="mut" id="mkNote">Prix lus sur les pools Alcor. Historique 24 h enregistré depuis le lancement du suivi.</p>
-</aside>
 </div>
 <footer id="changelog">
     <h2>Mises à jour</h2>
@@ -194,6 +206,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-17 07:10", text: "Graphiques de cours : périodes 1 h, 4 h, 1 jour et 1 mois ; affichage immédiat ; chaque graphique est placé en face de son token."},
   {at: "2026-12-16 23:40", text: "Multi swap : lien du bridge corrigé (ancienne adresse hors service). Routes WAX ↔ EOS via Alcor IBC Bridge et EOS ↔ Telos via UtilityX Bridge ; WAX ↔ Telos passe par EOS."},
   {at: "2026-12-16 23:30", text: "Multi swap : diagnostic IBC en lecture seule, qui repère les contrats du bridge sur WAX, EOS, Telos et UX (rien n'est signé)."},
   {at: "2026-12-16 23:30", text: "Nouvel onglet Multi swap : guide de route entre chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX) via le bridge Antelope IBC, avec le swap sur la chaîne d'arrivée."},
@@ -490,7 +503,7 @@ function buildStables() {
   box.replaceChildren(...list.map(([k, t]) => {
     const b = document.createElement("button");
     b.type = "button"; b.dataset.key = k; b.textContent = `${t.sym} · ${t.contract}`;
-    b.onclick = () => { $("tout").value = k; syncStables(); refreshQuotes(); };
+    b.onclick = () => { $("tout").value = k; syncStables(); refreshQuotes(); renderMarket(); };
     return b;
   }));
   const dup = [...STABLE_SYMBOLS].filter(s => list.filter(([, t]) => t.sym === s).length > 1);
@@ -689,7 +702,7 @@ $("detail").addEventListener("change", async e => {
 /* ====================== COURS DES TOKENS (panneau de droite) ====================== */
 // Prix actuel : calculé dans le navigateur depuis les pools Alcor (lecture de la chaîne).
 // Historique : relevés toutes les 5 min par une Edge Function Supabase (données publiques).
-const market = {liq: new Map(), px: new Map(), waxUsd: null, unit: "wax", hist: new Map(), at: 0};
+const market = {hours: 24, liq: new Map(), px: new Map(), waxUsd: null, unit: "wax", hist: new Map(), at: 0};
 const SYM_STABLES = new Set(["USDC", "WAXUSDC", "USDT"]);
 const CK = "wax.tools.px.v1";
 function saveCache() {
@@ -747,22 +760,39 @@ function fmtPx(v) {
   const d = v >= 1000 ? 2 : v >= 1 ? 4 : Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(v))));
   return v.toLocaleString("fr-FR", {maximumFractionDigits: d});
 }
-async function loadHistory(key) {
-  const c = market.hist.get(key);
-  if (c && Date.now() - c.at < 120000) return c.rows;
-  let rows = [];
+const PERIODS = {1: "1 h", 4: "4 h", 24: "24 h", 720: "30 j"};
+const HK = "wax.tools.hist.v1:";
+const hcache = new Map();          // mémoire : "clé|heures" -> {at, rows}
+// Lecture synchrone (mémoire puis stockage du navigateur) pour afficher le graphique tout de suite
+function histCached(key, hours) {
+  const id = `${key}|${hours}`;
+  const m = hcache.get(id); if (m) return m;
   try {
-    const r = await fetch(`${SUPABASE.url}/functions/v1/ticks?token=${encodeURIComponent(key)}&hours=24`,
+    const c = JSON.parse(localStorage.getItem(HK + id) || "null");
+    if (c && Array.isArray(c.rows) && Date.now() - c.at < 3 * 86400e3) { hcache.set(id, c); return c; }
+  } catch {}
+  return null;
+}
+async function loadHistory(key, hours) {
+  const id = `${key}|${hours}`, c = histCached(key, hours);
+  if (c && Date.now() - c.at < 60000) return c.rows;
+  try {
+    const r = await fetch(`${SUPABASE.url}/functions/v1/ticks?token=${encodeURIComponent(key)}&hours=${hours}`,
       {headers: {Authorization: `Bearer ${SUPABASE.anonKey}`, apikey: SUPABASE.anonKey}});
     const j = await r.json();
-    if (Array.isArray(j)) rows = j.filter(x => Number.isFinite(x.price_wax)).map(x => ({t: Date.parse(x.ts), w: x.price_wax, u: x.wax_usd == null ? null : x.price_wax * x.wax_usd}));
+    if (Array.isArray(j)) {
+      const rows = j.filter(x => Number.isFinite(x.price_wax)).map(x => ({t: Date.parse(x.ts), w: x.price_wax, u: x.wax_usd == null ? null : x.price_wax * x.wax_usd}));
+      const e = {at: Date.now(), rows}; hcache.set(id, e);
+      try { localStorage.setItem(HK + id, JSON.stringify(e)); } catch {}
+      return rows;
+    }
   } catch {}
-  market.hist.set(key, {at: Date.now(), rows});
-  return rows;
+  return c ? c.rows : [];
 }
 function chartSvg(rows, unit) {
   const pts = rows.map(r => ({t: r.t, v: unit === "usd" ? r.u : r.w})).filter(p => p.v != null && p.v > 0);
-  if (pts.length < 2) return '<div class="empty mut">Historique en cours de collecte (un point toutes les 5 min).</div>';
+  if (pts.length < 2) return `<svg viewBox="0 0 300 96" role="img" aria-label="Graphique en attente de données"><line x1="4" y1="48" x2="296" y2="48" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 4"/></svg>
+    <div class="mut">Pas encore assez de relevés sur ${PERIODS[market.hours]} (un point toutes les 5 min, l'historique se construit au fil du temps).</div>`;
   const W = 300, H = 96, L = 4, R = 4, T = 8, B = 8;
   const lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
   const span = hi - lo || hi * 0.01 || 1;
@@ -777,29 +807,44 @@ function chartSvg(rows, unit) {
     <polygon points="${X(t0)},${H - B} ${line} ${X(t1)},${H - B}" fill="${col}" fill-opacity="0.12" stroke="none"/>
     <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="${X(last.t).toFixed(1)}" cy="${Y(last.v).toFixed(1)}" r="3" fill="${col}"/></svg>
-    <div class="mut" style="display:flex;justify-content:space-between"><span>min ${esc(fmtPx(lo))} · max ${esc(fmtPx(hi))}</span><span class="${up ? "up" : "down"}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)} % (24 h)</span></div>`;
+    <div class="mut" style="display:flex;justify-content:space-between"><span>min ${esc(fmtPx(lo))} · max ${esc(fmtPx(hi))}</span><span class="${up ? "up" : "down"}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)} % (${PERIODS[market.hours]})</span></div>`;
 }
-async function renderCard(el, tok, role) {
-  if (tok) loadHistory(tokenKey(tok));  // lance la requête dès maintenant
-  if (!tok) { el.innerHTML = `<div class="mut">${role} : choisissez un token.</div>`; return; }
+const chartPlaceholder = () => `<svg viewBox="0 0 300 96" aria-hidden="true"><line x1="4" y1="48" x2="296" y2="48" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 4"/></svg><div class="mut">Chargement…</div>`;
+function drawCard(el, tok, role, rows) {
   const key = tokenKey(tok), w = market.px.get(key), u = w != null && market.waxUsd ? w * market.waxUsd : null;
-  const unitLbl = market.unit === "usd" ? "USD" : "WAX";
   el.innerHTML = `<div class="top"><b>${esc(tok.sym)}</b><span class="mut">${role} · ${esc(tok.contract)}</span></div>
     <div class="px"><div><span>Cours en WAX</span>${w != null ? esc(fmtPx(w)) + " WAX" : "—"}</div>
     <div><span>Cours en USD</span>${u != null ? "$" + esc(fmtPx(u)) : "—"}</div></div>
-    <div class="chart mut">Chargement du graphique (${unitLbl})…</div>`;
-  const rows = await loadHistory(key);
-  if (el.dataset.key !== key) return;            // l'utilisateur a changé de token entre-temps
-  if (w == null && !rows.length) { el.querySelector(".chart").textContent = "Prix indisponible : pas de pool assez liquide."; return; }
-  el.querySelector(".chart").innerHTML = chartSvg(rows, market.unit);
+    <div class="chart">${rows ? chartSvg(rows, market.unit) : chartPlaceholder()}</div>`;
 }
+async function renderCard(el, tok, role) {
+  if (!tok) { el.innerHTML = `<div class="mut">${role} : choisissez un token.</div>`; return; }
+  const key = tokenKey(tok), hours = market.hours;
+  const cached = histCached(key, hours);
+  drawCard(el, tok, role, cached ? cached.rows : null);     // affichage immédiat (cache), puis mise à jour
+  const rows = await loadHistory(key, hours);
+  if (el.dataset.key !== key || market.hours !== hours) return;   // token ou période changés entre-temps
+  drawCard(el, tok, role, rows);
+}
+// Paire courante : retenue dans le navigateur pour afficher les graphiques avant même le chargement des listes
+const PK = "wax.tools.pair.v1";
+const pairKeys = (() => { try { const j = JSON.parse(localStorage.getItem(PK) || "null"); if (j && typeof j.a === "string") return j; } catch {} return {a: "wax-eosio.token", b: ""}; })();
+const stub = k => { const i = k.indexOf("-"); return i > 0 ? {sym: k.slice(0, i).toUpperCase(), contract: k.slice(i + 1)} : null; };
+const validKey = k => /^[a-z]{1,7}-[a-z1-5.]{1,12}$/.test(k);
 function renderMarket() {
-  const a = tokens.get($("tin").value) ?? (tokens.size ? null : {sym: "WAX", contract: "eosio.token"});
-  const b = tokens.get($("tout").value);
-  for (const [id, t, r] of [["mkIn", a, "Vous payez"], ["mkOut", b, "Vous recevez"]]) {
-    const el = $(id); el.dataset.key = t ? tokenKey(t) : ""; renderCard(el, t, r);
+  if ($("tin").value) pairKeys.a = $("tin").value;
+  if ($("tout").value) pairKeys.b = $("tout").value;
+  try { localStorage.setItem(PK, JSON.stringify(pairKeys)); } catch {}
+  const pick = k => k && validKey(k) ? (tokens.get(k) ?? stub(k)) : null;
+  for (const [id, k, r] of [["mkIn", pairKeys.a, "Vous payez"], ["mkOut", pairKeys.b, "Vous recevez"]]) {
+    const el = $(id), t = pick(k); el.dataset.key = t ? tokenKey(t) : ""; renderCard(el, t, r);
   }
 }
+document.querySelectorAll("#period button").forEach(btn => btn.onclick = () => {
+  market.hours = parseInt(btn.dataset.h, 10);
+  document.querySelectorAll("#period button").forEach(x => x.classList.toggle("on", x === btn));
+  renderMarket();
+});
 document.querySelectorAll("#unit button").forEach(btn => btn.onclick = () => {
   market.unit = btn.dataset.u;
   document.querySelectorAll("#unit button").forEach(x => x.classList.toggle("on", x === btn));
@@ -808,7 +853,7 @@ document.querySelectorAll("#unit button").forEach(btn => btn.onclick = () => {
 // Ordre : cache du navigateur (instantané) -> relevé serveur (≈ 0,3 s) -> pools Alcor (exact, plus lent)
 async function refreshMarket(first = false) {
   if (first) { if (loadCache()) renderMarket(); try { await loadLatest(); saveCache(); renderMarket(); } catch {} }
-  try { await loadMarket(); if (allOpts.length) orderOpts(); } catch { if (!market.px.size) $("mkNote").textContent = "Prix momentanément indisponibles."; }
+  try { await loadMarket(); if (allOpts.length) orderOpts(); } catch { /* on garde les derniers prix connus */ }
   renderMarket();
 }
 
@@ -1134,7 +1179,6 @@ function showTab() {
   const names = [...document.querySelectorAll("[data-view]")].map(v => v.dataset.view);
   const cur = names.includes(location.hash.slice(1)) ? location.hash.slice(1) : names[0];
   document.querySelectorAll("[data-view]").forEach(v => { v.hidden = v.dataset.view !== cur; });
-  document.querySelectorAll("[data-view-aside]").forEach(v => { v.hidden = v.dataset.viewAside !== cur; });
   document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === cur));
 }
 window.addEventListener("hashchange", showTab); showTab();
@@ -1146,9 +1190,11 @@ const debounce = () => { clearTimeout(timer); timer = setTimeout(refreshQuotes, 
 ["amt", "slip"].forEach(i => $(i).addEventListener("input", debounce));
 ["tin", "tout"].forEach(i => $(i).addEventListener("change", () => { syncStables(); refreshQuotes(); renderMarket(); }));
 
+renderMarket();            // graphiques tout de suite (paire mémorisée + cache)
 refreshMarket(true);
 (async () => {
   try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
+  if (tokens.has(pairKeys.a) && tokens.has(pairKeys.b) && pairKeys.a !== pairKeys.b) { $("tin").value = pairKeys.a; $("tout").value = pairKeys.b; syncStables(); refreshQuotes(); }
   renderMarket();
   setInterval(() => { if (!document.hidden) refreshMarket(); }, 300000);
   await kitReady;

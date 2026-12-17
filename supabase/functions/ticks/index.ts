@@ -93,11 +93,16 @@ Deno.serve(async (req) => {
       return error ? json({error: "lecture impossible"}, 500) : json(data);
     }
     const token = (u.searchParams.get("token") ?? "").toLowerCase();
-    const hours = Math.min(168, Math.max(1, parseInt(u.searchParams.get("hours") ?? "24", 10) || 24));
+    const hours = Math.min(720, Math.max(1, parseInt(u.searchParams.get("hours") ?? "24", 10) || 24));
     if (!TOKEN.test(token)) return json({error: "token invalide"}, 400);
+    if (hours > 24) {
+      // longues périodes : moyennes par tranche (30 min jusqu'à 7 j, 3 h au-delà) pour rester léger
+      const {data, error} = await db.rpc("price_series", {p_token: token, p_hours: hours, p_bucket_minutes: hours <= 168 ? 30 : 180});
+      return error ? json({error: "lecture impossible"}, 500) : json(data);
+    }
     const since = new Date(Date.now() - hours * 3600_000).toISOString();
     const {data, error} = await db.from("price_ticks").select("ts,price_wax,wax_usd")
-      .eq("token", token).gte("ts", since).order("ts", {ascending: true}).limit(2000);
+      .eq("token", token).gte("ts", since).order("ts", {ascending: true}).limit(1000);
     return error ? json({error: "lecture impossible"}, 500) : json(data);
   }
 
