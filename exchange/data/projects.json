@@ -1,10 +1,10 @@
 ﻿[
   {"id":"dawn-of-victory","name":"Dawn of Victory","category":"GameFi","website":"https://dawnofvictory.io","tokens":[
     {"symbol":"DOVX","name":"DOV X","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVF","name":"DOV Fire","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVR","name":"DOV Rise","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVH","name":"DOV Hero","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVS","name":"DOV Star","contract":"dovtokenxxxx","precision":4}
+    {"symbol":"DOVF","name":"DOV Fuel","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVR","name":"DOV Repair","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVH","name":"DOV Health","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVS","name":"DOV Supply","contract":"dovtokenxxxx","precision":4}
   ]},
   {"id":"alien-worlds","name":"Alien Worlds","category":"GameFi","website":"https://alienworlds.io","tokens":[
     {"symbol":"TLM","name":"Trilium","contract":"alien.worlds","precision":4}
