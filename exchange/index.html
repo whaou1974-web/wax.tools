@@ -6,19 +6,27 @@
   <meta name="theme-color" content="#080b14">
   <title>Exchange multi-projets WAX — wax.tools</title>
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .note{margin:10px 18px 0;padding:10px 12px;border:1px solid rgba(245,185,66,.25);background:rgba(245,185,66,.06);border-radius:10px;color:#f3d48a;font-size:12px}
+    .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:14px 16px;font-size:12px}
+    .kv span:nth-child(odd){color:var(--muted)} .kv span:nth-child(even){font-variant-numeric:tabular-nums;text-align:right}
+    .linkbtn{display:inline-block;margin:0 16px 16px;padding:11px 16px;border-radius:11px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--wax),var(--violet))}
+    .linkbtn[hidden]{display:none}
+    .small{padding:0 16px 14px;font-size:11px;color:var(--dim)}
+    .usd{font-size:13px;color:var(--muted)}
+  </style>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./">
       <span class="brand-mark">WX</span>
-      <span class="brand-text"><strong>Exchange multi-projets WAX</strong><small>Tous les projets &amp; tokens WAX</small></span>
+      <span class="brand-text"><strong>Exchange multi-projets WAX</strong><small>Marchés des tokens WAX</small></span>
     </a>
     <div class="header-right">
       <a class="badge-soft" href="/">← wax.tools</a>
       <a class="badge-soft" href="./visualisation.html">Visualisation</a>
       <span class="chain-pill"><i class="chain-dot"></i> WAX</span>
       <span class="live"><i></i> <span id="live-label">Connexion…</span></span>
-      <button id="wallet-btn" class="wallet-btn" type="button">Connecter Anchor</button>
     </div>
   </header>
 
@@ -26,11 +34,12 @@
     <div class="page-head">
       <div>
         <h1>Exchange <span>multi-projets WAX</span></h1>
-        <p>Échangez les tokens de tous les projets WAX contre WAXP. <strong>Démo : marché et soldes simulés, aucun transfert on-chain.</strong></p>
+        <p>Prix réels des tokens de tous les projets WAX, issus des pools Alcor. Pour échanger, passe par l'onglet Swap WAX.</p>
       </div>
       <div class="head-meta">
         <span class="badge-soft" id="project-count">— projets</span>
         <span class="badge-soft" id="token-count">— tokens</span>
+        <span class="badge-soft" id="wax-usd"></span>
       </div>
     </div>
 
@@ -48,10 +57,10 @@
               <span class="duo" id="pair-logos"></span>
               <div><strong id="pair-name">—</strong><small id="pair-project">—</small></div>
             </div>
-            <div class="price-block"><span id="last-price" class="price-main">—</span><span id="change-24h" class="chg">—</span></div>
+            <div class="price-block"><span id="last-price" class="price-main">—</span><span id="usd-price" class="usd"></span><span id="change-24h" class="chg">—</span></div>
             <div class="stats"><small>Haut 24h</small><strong id="high-24h">—</strong></div>
             <div class="stats"><small>Bas 24h</small><strong id="low-24h">—</strong></div>
-            <div class="stats"><small>Volume 24h</small><strong id="vol-24h">—</strong></div>
+            <div class="stats"><small>Liquidité du pool</small><strong id="liq">—</strong></div>
             <span class="spacer"></span>
             <div class="seg" id="interval-group">
               <button type="button" data-int="1h" class="active">1H</button>
@@ -60,73 +69,23 @@
             </div>
           </div>
           <div class="project-meta" id="project-meta"></div>
+          <div id="warn"></div>
           <div class="chart-wrap"><canvas id="chart"></canvas><div class="chart-legend" id="chart-legend"></div></div>
         </section>
 
-        <div class="lower-grid">
-          <section class="panel swap-card">
-            <h3>Échanger</h3>
-            <div class="field">
-              <div class="field-top"><span>Vous payez</span><span id="pay-balance">Solde : —</span></div>
-              <div class="field-row">
-                <input id="pay-amount" inputmode="decimal" placeholder="0.0" autocomplete="off" aria-label="Montant à payer">
-                <button id="pay-token" class="token-chip" type="button"><span id="pay-logo" class="logo sm">—</span><span id="pay-sym">—</span><span class="chev">▾</span></button>
-              </div>
-              <div class="field-meta" id="pay-usd"></div>
-            </div>
-            <div class="swap-mid"><button id="flip" type="button" title="Inverser">⇅</button></div>
-            <div class="field">
-              <div class="field-top"><span>Vous recevez</span><span id="recv-balance">Solde : —</span></div>
-              <div class="field-row">
-                <output id="recv-amount">0</output>
-                <button id="recv-token" class="token-chip" type="button"><span id="recv-logo" class="logo sm">—</span><span id="recv-sym">—</span><span class="chev">▾</span></button>
-              </div>
-              <div class="field-meta" id="recv-usd"></div>
-            </div>
-            <div class="rate-line"><span id="rate-label">—</span><span id="rate-value">—</span></div>
-            <button id="swap-btn" class="primary" type="button">Acheter</button>
-            <div id="tx-note" class="tx-note" hidden></div>
-            <div class="hint">Démo locale : prix simulés, aucune transaction n'est signée ni envoyée.</div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head"><h2>Carnet d'ordres</h2><span class="spacer"></span><span class="badge-soft" id="spread-label">—</span></div>
-            <div class="scroll-list">
-              <table><thead><tr><th>Prix</th><th>Taille</th><th>Total</th></tr></thead><tbody id="asks"></tbody></table>
-              <div class="mid-price" id="mid-price">—</div>
-              <table><tbody id="bids"></tbody></table>
-            </div>
-          </section>
-        </div>
-
-        <div class="lower-grid">
-          <section class="panel">
-            <div class="panel-head"><h2>Derniers trades</h2><span class="spacer"></span><span class="badge-soft" id="trade-count">—</span></div>
-            <div class="scroll-list">
-              <table><thead><tr><th>Heure</th><th>Prix</th><th>Taille</th><th>Sens</th></tr></thead><tbody id="trades"></tbody></table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head"><h2>Mes échanges</h2></div>
-            <div class="scroll-list">
-              <table><thead><tr><th>Heure</th><th>Paire</th><th>Sens</th><th>Prix</th><th>Quantité</th><th>Total</th></tr></thead><tbody id="my-trades"></tbody></table>
-            </div>
-          </section>
-        </div>
-
         <section class="panel" style="margin-top:16px">
-          <div class="panel-head"><h2>Soldes (démo)</h2></div>
-          <div class="balances" id="balances"></div>
+          <div class="panel-head"><h2>Échanger</h2></div>
+          <p class="small" style="padding-top:12px">Les échanges se font dans l'onglet Swap WAX (Alcor / Defibox), avec signature dans Anchor ou Cloud Wallet : cette page n'envoie aucune transaction.</p>
+          <a id="swap-link" class="linkbtn" href="/#swap" hidden>Échanger ce token sur Swap WAX →</a>
+          <div class="small" id="src-note"></div>
         </section>
       </div>
     </div>
   </main>
 
-  <footer>Exchange multi-projets WAX — démo : données de marché simulées, aucun transfert on-chain. Un échange réel demande un smart contract Antelope audité, des prix/liquidités réels et une signature via Anchor.</footer>
-  <div id="toast" class="toast" hidden></div>
+  <footer>Exchange multi-projets WAX — prix indicatifs lus sur les pools Alcor (relevés wax.tools toutes les 5 min). Vérifie toujours le contrat d'un token avant d'échanger : des faux tokens portent parfois le même nom.</footer>
 
-  <script src="mock-api.js"></script>
+  <script src="market.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

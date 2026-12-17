@@ -68,10 +68,30 @@ Risques restants :
 - `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
 - Aucune CSP complète sur les scripts (elle casserait les wallets sans tests réels).
 
-## Exchange multi-projets WAX (démo)
+## Exchange multi-projets WAX
 
-- Bouton « Exchange multi-projets WAX » dans la barre d'onglets : ouvre `/exchange/`.
-- Dossier `exchange/` : liste des projets WAX et de leurs tokens (`data/projects.json`), échange token ↔ WAXP, graphique, carnet, trades, page `visualisation.html`.
-- Démo uniquement : `mock-api.js` simule le marché (prix, carnet, soldes) dans le navigateur, sans backend, donc compatible Vercel. Aucun transfert on-chain, aucune clé, aucune signature.
-- Pour ajouter un projet : ajoute-le dans `exchange/data/projects.json` (même format).
-- Un exchange réel demande un smart contract Antelope audité, des prix/liquidités réels et une signature via Anchor.
+- Bouton « Exchange multi-projets WAX » dans la barre d'onglets : ouvre `/exchange/` (marchés) et `/exchange/visualisation.html` (vue d'ensemble).
+- Prix réels, lecture seule : `exchange/market.js` lit les relevés wax.tools (Edge Function `ticks`, pools Alcor, un relevé toutes les 5 min) ; pour les tokens absents du top 60, il lit les pools Alcor sur la chaîne (au plus toutes les 10 min). Un token sans pool Alcor d'au moins 50 WAX **pour ce contrat** n'a pas de prix (affiché « — »), rien n'est inventé.
+- Variation, haut et bas 24 h et graphiques : calculés à partir des relevés (moyennes par tranche de 30 min sur 7 jours, donc approximatifs). Pas de volume ni de carnet d'ordres : les pools Alcor sont des AMM, il n'y a pas de carnet.
+- Aucun échange sur cette page, aucune clé, aucune signature. Le bouton « Échanger ce token » ouvre Swap WAX pré-rempli (`/?in=...&out=...#swap`, clés validées).
+- Registre : `exchange/data/projects.json` (26 projets, 32 tokens). **Les contrats sont à vérifier un par un** (certains ressemblent à des valeurs provisoires, ex. `dovtokenxxxx`, `kumatokenxxx`). Si un contrat est faux, le token apparaît sans prix ; ne le corrige que depuis le site officiel du projet ou un explorateur.
+
+### Audit de sécurité de l'Exchange (17/12/2026)
+
+Contrôlé, sans anomalie :
+- Aucun `innerHTML`, `eval` ni `document.write` dans `exchange/` : tout est construit avec `textContent` / `createElement`.
+- Liens externes en `https` uniquement (vérifiés avant affichage) et `rel="noopener noreferrer"`.
+- Aucun secret dans le code. La clé Supabase « anon » est publique par conception (lecture des relevés de prix, RLS activée, accès direct refusé).
+- Aucune écriture, aucune transaction, aucun portefeuille dans l'Exchange.
+- Le lien vers Swap WAX n'accepte que des clés `symbole-contrat` valides ET déjà présentes dans la liste des tokens chargée.
+
+Corrigé :
+- CSP stricte sur `/exchange/*` (`vercel.json`) : scripts uniquement du site (le script inline de la page de visualisation a été déplacé), connexions limitées à Supabase et à l'API WAX, pas d'iframe.
+- Charge : historiques mis en cache 5 min, lecture complète des pools limitée à 10 min, pas de rafraîchissement quand l'onglet est masqué.
+- Risque de faux token (même symbole, autre contrat) : les prix sont rattachés au contrat exact, le contrat est affiché avec un lien explorateur, et un avertissement apparaît si un autre token du même nom existe sur Alcor.
+
+À faire de ton côté (non vérifiable ici) :
+- Vérifier les contrats de `projects.json` (voir plus haut).
+- Définir `supabase secrets set ALLOWED_ORIGIN=https://waxtools.vercel.app` : sans cela, `ticks` et `swaps` répondent à toutes les origines (`*`).
+- `ticks` n'a pas de limite de requêtes par IP en lecture (contrairement à `swaps`) : envisager une limite ou un en-tête `Cache-Control` sur les GET, puis `supabase functions deploy ticks`.
+- La CSP du site principal ne contient que `frame-ancestors`, `base-uri`, `object-src`, `form-action` : une CSP `script-src` demande d'autoriser esm.sh (WharfKit) et de la tester avec les portefeuilles avant mise en production.

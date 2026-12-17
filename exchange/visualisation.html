@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080b14">
-  <title>Visualisation — WAX Project Exchange</title>
+  <title>Visualisation — Exchange multi-projets WAX</title>
   <style>
     :root{--bg:#080b14;--bg2:#0d1220;--panel:#111827;--panel2:#151d2f;--line:#222d44;--line2:#2d3a56;--text:#e8edf7;--muted:#8492ad;--dim:#5d6b85;--green:#20c997;--red:#ef4a5a;--violet:#7c5cff;--blue:#3fa9ff;--wax:#e34f35;--radius:14px}
     *{box-sizing:border-box} html,body{margin:0;padding:0}
@@ -69,7 +69,7 @@
   <header class="topbar">
     <a class="brand" href="./">
       <span class="mark">WX</span>
-      <span><strong>WAX Project Exchange</strong><small>Visualisation des marchés</small></span>
+      <span><strong>Exchange multi-projets WAX</strong><small>Visualisation des marchés</small></span>
     </a>
     <nav class="nav">
       <a href="/">wax.tools</a>
@@ -80,14 +80,14 @@
   </header>
 
   <main class="shell">
-    <h1>Visualisation <span>projets & tokens WAX</span></h1>
-    <p class="lead">Vue d'ensemble de tous les projets WAX listés et de leurs tokens échangés contre WAXP. Marché simulé (démo).</p>
+    <h1>Visualisation <span>projets &amp; tokens WAX</span></h1>
+    <p class="lead">Tous les projets WAX listés et leurs tokens, avec les prix réels en WAX lus sur les pools Alcor (relevés wax.tools toutes les 5 min).</p>
 
     <div class="kpis">
       <div class="kpi"><small>Projets</small><strong id="k-projects">—</strong><span>projets avec token(s)</span></div>
-      <div class="kpi"><small>Tokens</small><strong id="k-tokens">—</strong><span>paires WAXP / token</span></div>
-      <div class="kpi"><small>Volume 24h total</small><strong id="k-volume">—</strong><span>WAXP (simulé)</span></div>
-      <div class="kpi"><small>Hausse / Baisse</small><strong id="k-movers">—</strong><span>marchés en hausse vs baisse</span></div>
+      <div class="kpi"><small>Tokens</small><strong id="k-tokens">—</strong><span>tokens du registre</span></div>
+      <div class="kpi"><small>Avec prix réel</small><strong id="k-priced">—</strong><span>pool Alcor ≥ 50 WAX</span></div>
+      <div class="kpi"><small>Hausse / Baisse 24h</small><strong id="k-movers">—</strong><span>tokens avec historique</span></div>
     </div>
 
     <div class="toolbar">
@@ -107,15 +107,8 @@
         <table>
           <thead>
             <tr>
-              <th>Projet / Token</th>
-              <th>Catégorie</th>
-              <th>Contrat</th>
-              <th>Dernier prix</th>
-              <th>Variation</th>
-              <th>Haut 24h</th>
-              <th>Bas 24h</th>
-              <th>Volume 24h</th>
-              <th>Tendance</th>
+              <th>Projet / Token</th><th>Catégorie</th><th>Contrat</th><th>Prix (WAX)</th><th>Prix (USD)</th>
+              <th>Variation 24h</th><th>Haut 24h</th><th>Bas 24h</th><th>Tendance</th>
             </tr>
           </thead>
           <tbody id="markets"></tbody>
@@ -124,216 +117,12 @@
     </section>
 
     <div class="grid" id="cards"></div>
-
-    <div class="note" id="note">Démo : prix et volumes simulés, aucun transfert on-chain. <a href="./">Ouvrir l’exchange</a>.</div>
+    <div class="note" id="note">Prix indicatifs. « — » : pas de pool Alcor liquide pour ce contrat (le contrat du registre est peut-être à corriger). Vérifie toujours le contrat avant d'échanger.</div>
   </main>
 
-  <footer>Exchange multi-projets WAX — page de visualisation. Données de marché simulées. Pour du réel : smart contract Antelope + prix/liquidité réels + Anchor.</footer>
+  <footer>Exchange multi-projets WAX — données lues sur les pools Alcor. Aucun échange n'est exécuté depuis cette page : utilise l'onglet Swap WAX de wax.tools.</footer>
 
-  <script src="mock-api.js"></script>
-  <script>
-    // Données projets embarquées (fallback si le backend n'est pas lancé)
-    const EMBEDDED_PROJECTS = [
-      {"id":"dawn-of-victory","name":"Dawn of Victory","category":"GameFi","website":"https://dawnofvictory.io","tokens":[
-        {"symbol":"DOVX","name":"DOV X","contract":"dovtokenxxxx","precision":4},{"symbol":"DOVF","name":"DOV Fuel","contract":"dovtokenxxxx","precision":4},{"symbol":"DOVR","name":"DOV Repair","contract":"dovtokenxxxx","precision":4},{"symbol":"DOVH","name":"DOV Health","contract":"dovtokenxxxx","precision":4},{"symbol":"DOVS","name":"DOV Supply","contract":"dovtokenxxxx","precision":4}]},
-      {"id":"alien-worlds","name":"Alien Worlds","category":"GameFi","website":"https://alienworlds.io","tokens":[{"symbol":"TLM","name":"Trilium","contract":"alien.worlds","precision":4}]},
-      {"id":"farmers-world","name":"Farmers World","category":"GameFi","website":"https://farmersworld.io","tokens":[{"symbol":"FWF","name":"Farmers World Food","contract":"farmerstoken","precision":4},{"symbol":"FWW","name":"Farmers World Wood","contract":"farmerstoken","precision":4},{"symbol":"FWG","name":"Farmers World Gold","contract":"farmerstoken","precision":4}]},
-      {"id":"taco","name":"Taco","category":"DeFi/GameFi","website":"https://tacocrypto.io","tokens":[{"symbol":"TACO","name":"Taco","contract":"t.taco","precision":4}]},
-      {"id":"neftyblocks","name":"NeftyBlocks","category":"NFT","website":"https://neftyblocks.com","tokens":[{"symbol":"NEFTY","name":"NeftyBlocks","contract":"token.nefty","precision":8}]},
-      {"id":"waxdao","name":"WaxDAO","category":"DAO/DeFi","website":"https://waxdao.io","tokens":[{"symbol":"WAXDAO","name":"WaxDAO","contract":"token.waxdao","precision":4}]},
-      {"id":"blockchain-brawlers","name":"Blockchain Brawlers","category":"GameFi","website":"https://www.bcbrawlers.com","tokens":[{"symbol":"BRWL","name":"Brawler","contract":"brawlertoken","precision":4}]},
-      {"id":"rplanet","name":"R-Planet","category":"GameFi","website":"https://rplanet.io","tokens":[{"symbol":"AETHER","name":"Aether","contract":"e.rplanet","precision":4}]},
-      {"id":"kryptokumas","name":"KryptoKumas","category":"GameFi/NFT","website":"https://kryptokumas.com","tokens":[{"symbol":"KUMA","name":"Kuma","contract":"kumatokenxxx","precision":4}]},
-      {"id":"novopangea","name":"Novopangea","category":"GameFi","website":"https://novopangea.io","tokens":[{"symbol":"NOVO","name":"Novo","contract":"novotoken.gm","precision":4}]},
-      {"id":"dungeon-master","name":"Dungeon Master","category":"GameFi","website":"https://dungeonmaster.io","tokens":[{"symbol":"DMT","name":"DMT","contract":"dungeonmaster","precision":4}]},
-      {"id":"pixel-journey","name":"Pixel Journey","category":"GameFi/NFT","website":"https://pixeljourney.xyz","tokens":[{"symbol":"PXJ","name":"Pixel Journey","contract":"pixeljourney","precision":4}]},
-      {"id":"waxfusion","name":"WAXFusion","category":"DeFi","website":"https://waxfusion.io","tokens":[{"symbol":"LSWAX","name":"Liquid Staked WAX","contract":"token.fusion","precision":8}]},
-      {"id":"wombat","name":"Wombat","category":"Infrastructure/GameFi","website":"https://www.wombat.app","tokens":[{"symbol":"WOMBAT","name":"Wombat","contract":"wombattokens","precision":6}]},
-      {"id":"aphelium","name":"Aphelium","category":"GameFi","website":"https://aphelium.game","tokens":[{"symbol":"APH","name":"Aphelium","contract":"apheliumgame","precision":4}]},
-      {"id":"castles-nft","name":"Castles NFT","category":"GameFi","website":"https://castlesnft.io","tokens":[{"symbol":"MSOURCE","name":"Metasource","contract":"metasource.gm","precision":4}]},
-      {"id":"mocean","name":"M.Ocean","category":"GameFi","website":"https://mocean.game","tokens":[{"symbol":"OCEAN","name":"Ocean","contract":"oceantoken.gm","precision":4}]},
-      {"id":"skatecoin","name":"Skatecoin","category":"GameFi","website":"https://www.skatecoin.io","tokens":[{"symbol":"SKATE","name":"Skatecoin","contract":"skatecoinwax","precision":8}]},
-      {"id":"metaminecraft","name":"MetaMinecraft","category":"GameFi","website":"https://metaminecraft.world","tokens":[{"symbol":"MCW","name":"MetaMinecraft","contract":"metaminecraft","precision":4}]},
-      {"id":"galaxy-coins","name":"Galaxy Coins","category":"GameFi","website":"https://galaxycoins.io","tokens":[{"symbol":"GCOIN","name":"Galaxy Coin","contract":"galaxycoins","precision":4}]},
-      {"id":"waxbet","name":"WAXBet","category":"GameFi","website":"https://waxbet.io","tokens":[{"symbol":"BET","name":"WAXBet","contract":"betdividends","precision":4}]},
-      {"id":"clash-dome","name":"ClashDome","category":"GameFi","website":"https://clashdome.io","tokens":[{"symbol":"LUDIO","name":"Ludio","contract":"clashdometkn","precision":4}]},
-      {"id":"green-rabbit","name":"Green Rabbit","category":"GameFi","website":"https://greenrabbitgame.io","tokens":[{"symbol":"SHELL","name":"Shell","contract":"token.green","precision":4}]},
-      {"id":"starship","name":"StarShip","category":"GameFi","website":"https://starship.game","tokens":[{"symbol":"STAR","name":"Star","contract":"starshipgame","precision":4}]},
-      {"id":"nifty-wizards","name":"Nifty Wizards","category":"GameFi","website":"https://niftywizards.net","tokens":[{"symbol":"DUST","name":"Dust","contract":"niftywizards","precision":4}]},
-      {"id":"battleminers","name":"BattleMiners","category":"GameFi","website":"https://battleminers.io","tokens":[{"symbol":"BTLM","name":"BattleMiners","contract":"btlm.token","precision":4}]}
-    ];
-
-    const palette = ['#7c5cff','#2ecc71','#ff6b4a','#3fa9ff','#f5b942','#e34f35','#00d4aa','#ff7ac6','#8bd450','#4dd0e1','#ffb74d','#ba68c8'];
-    function colorOf(sym){ let h=0; for(const c of sym) h=(h*31+c.charCodeAt(0))%997; return palette[h%palette.length]; }
-    function fmt(v,d=4){ return Number(v||0).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}); }
-    function norm(s){ if(s && !Array.isArray(s.projects) && Array.isArray(s.projects?.value)) s.projects=s.projects.value; if(s && !Array.isArray(s.tickers) && Array.isArray(s.tickers?.value)) s.tickers=s.tickers.value; return s; }
-
-    let state = { projects: EMBEDDED_PROJECTS, tickers: [], tokens: {} };
-    let filter = 'all';
-    let query = '';
-    const candlesCache = {};
-
-    function buildTokenIndex(projects){
-      const idx = { WAXP:{name:'WAX',color:'#e34f35',contract:'eosio.token'} };
-      for(const p of projects) for(const t of p.tokens) idx[t.symbol] = {name:t.name,color:colorOf(t.symbol),contract:t.contract,project:p.name,projectId:p.id,category:p.category,website:p.website};
-      return idx;
-    }
-
-    function sparkline(canvas, values){
-      if(!canvas || !values || values.length < 2) return;
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width = canvas.clientWidth * (window.devicePixelRatio||1);
-      const h = canvas.height = canvas.clientHeight * (window.devicePixelRatio||1);
-      ctx.clearRect(0,0,w,h);
-      const min=Math.min(...values), max=Math.max(...values), span=(max-min)||1;
-      const up = values[values.length-1] >= values[0];
-      ctx.strokeStyle = up ? '#20c997' : '#ef4a5a';
-      ctx.lineWidth = 2 * (window.devicePixelRatio||1);
-      ctx.beginPath();
-      values.forEach((v,i)=>{ const x=i/(values.length-1)*w; const y=h-4-((v-min)/span)*(h-8); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
-      ctx.stroke();
-      // fill
-      ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
-      ctx.fillStyle = up ? 'rgba(32,201,151,.10)' : 'rgba(239,74,90,.10)';
-      ctx.fill();
-    }
-
-    function marketRows(){
-      const rows = [];
-      for(const p of state.projects){
-        for(const tk of p.tokens){
-          const pair = 'WAXP/' + tk.symbol;
-          const t = state.tickers.find(x=>x.pair===pair) || {pair,last:0,change:0,high:0,low:0,volume:0};
-          rows.push({project:p, token:tk, ticker:t});
-        }
-      }
-      return rows;
-    }
-
-    function render(){
-      const rows = marketRows();
-      const q = query.trim().toLowerCase();
-      const filtered = rows.filter(r => {
-        const hay = (r.project.name+' '+r.project.category+' '+r.token.symbol+' '+r.token.name).toLowerCase();
-        if(q && !hay.includes(q)) return false;
-        if(filter==='up' && !(r.ticker.change >= 0)) return false;
-        if(filter==='down' && !(r.ticker.change < 0)) return false;
-        return true;
-      });
-
-      const totalVol = rows.reduce((s,r)=>s+Number(r.ticker.volume||0),0);
-      const ups = rows.filter(r=>r.ticker.change>=0).length;
-      const downs = rows.length - ups;
-      document.getElementById('k-projects').textContent = state.projects.length;
-      document.getElementById('k-tokens').textContent = rows.length;
-      document.getElementById('k-volume').textContent = fmt(totalVol,0);
-      document.getElementById('k-movers').innerHTML = `<span class="up">${ups} ↑</span> / <span class="down">${downs} ↓</span>`;
-      document.getElementById('market-count').textContent = filtered.length + ' / ' + rows.length;
-
-      const tbody = document.getElementById('markets');
-      tbody.innerHTML = filtered.length ? '' : '<tr><td colspan="9" class="empty">Aucun résultat</td></tr>';
-      filtered.forEach(r => {
-        const t = r.ticker; const up = t.change >= 0;
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><div class="proj"><span class="logo" style="background:${colorOf(r.token.symbol)}">${r.token.symbol.slice(0,2)}</span>
-            <span><span class="pname">${r.project.name} <span style="color:var(--muted);font-weight:600">/ ${r.token.symbol}</span></span>
-            <span class="psub">${r.token.name}</span></span></div></td>
-          <td>${r.project.category}</td>
-          <td><code style="color:var(--muted)">${r.token.contract}</code></td>
-          <td class="${up?'up':'down'}" style="font-weight:700">${t.last?fmt(t.last, t.last>100?2:6):'—'}</td>
-          <td><span class="chip ${up?'up':'down'}">${up?'+':''}${fmt(t.change,2)}%</span></td>
-          <td>${t.high?fmt(t.high,6):'—'}</td>
-          <td>${t.low?fmt(t.low,6):'—'}</td>
-          <td>${t.volume?fmt(t.volume,0):'—'}</td>
-          <td><canvas class="spark" id="spark-${r.token.symbol}"></canvas></td>`;
-        tbody.appendChild(tr);
-        const vals = candlesCache['WAXP/'+r.token.symbol];
-        if(vals) sparkline(tr.querySelector('canvas'), vals);
-        else {
-          // mini fallback sparkline from ticker
-          const base = Number(t.last||1); const fake=[]; let v=base*0.98; for(let i=0;i<20;i++){ v=v*(1+(Math.random()-0.48)*0.02); fake.push(v);} fake.push(base||v);
-          sparkline(tr.querySelector('canvas'), fake);
-        }
-      });
-
-      // Cards per project
-      const cards = document.getElementById('cards');
-      const groups = {};
-      filtered.forEach(r => { (groups[r.project.id] ||= {project:r.project, items:[]}).items.push(r); });
-      cards.innerHTML = '';
-      Object.values(groups).forEach(g => {
-        const card = document.createElement('div'); card.className='card';
-        const first = g.items[0].token.symbol;
-        card.innerHTML = `
-          <div class="card-head">
-            <span class="logo" style="background:${colorOf(first)}">${first.slice(0,2)}</span>
-            <div><h3>${g.project.name}</h3><div class="cat">${g.project.category} · ${g.project.tokens.length} token(s)</div></div>
-            ${g.project.website ? `<a class="link" href="${g.project.website}" target="_blank" rel="noopener noreferrer">Site ↗</a>` : ''}
-          </div>
-          <table><thead><tr><th>Token</th><th>Prix</th><th>24h</th><th>Vol</th></tr></thead>
-          <tbody>${g.items.map(r=>{const up=r.ticker.change>=0; return `<tr>
-            <td><span class="tok"><span class="dot" style="background:${colorOf(r.token.symbol)}"></span>${r.token.symbol}</span></td>
-            <td class="${up?'up':'down'}">${r.ticker.last?fmt(r.ticker.last, r.ticker.last>100?2:4):'—'}</td>
-            <td class="${up?'up':'down'}">${up?'+':''}${fmt(r.ticker.change,2)}%</td>
-            <td style="color:var(--muted)">${r.ticker.volume?fmt(r.ticker.volume,0):'—'}</td>
-          </tr>`;}).join('')}</tbody></table>`;
-        cards.appendChild(card);
-      });
-    }
-
-    async function loadSparklines(){
-      // charge quelques bougies en arrière-plan (limité pour ne pas spammer)
-      const rows = marketRows().slice(0, 32);
-      for(const r of rows){
-        const pair = 'WAXP/'+r.token.symbol;
-        try {
-          const res = await fetch('/api/candles/' + encodeURIComponent(pair));
-          if(!res.ok) continue;
-          const data = await res.json();
-          const list = (data.candles||data.value||[]).map(c=>Number(c.c));
-          if(list.length) candlesCache[pair]=list;
-        } catch(_) { /* ignore */ }
-      }
-      render();
-    }
-
-    async function boot(){
-      state.tokens = buildTokenIndex(state.projects);
-      render();
-      try {
-        const res = await fetch('/api/state', {cache:'no-store'});
-        if(!res.ok) throw new Error('http '+res.status);
-        const s = norm(await res.json());
-        state = s;
-        if(!state.tokens) state.tokens = buildTokenIndex(state.projects||EMBEDDED_PROJECTS);
-        document.getElementById('live').textContent = 'Marché simulé';
-        document.getElementById('note').innerHTML = 'Démo : prix simulés, mis à jour automatiquement. <a href="./">Ouvrir l’exchange</a>.';
-        render();
-        loadSparklines();
-        setInterval(async ()=>{
-          try {
-            const r = await fetch('/api/state', {cache:'no-store'}); if(!r.ok) return;
-            const fresh = norm(await r.json());
-            state.tickers = fresh.tickers; state.myTrades = fresh.myTrades; state.balances = fresh.balances;
-            render();
-          } catch(_) { document.getElementById('live').textContent = 'Reconnexion…'; }
-        }, 3000);
-      } catch(e) {
-        document.getElementById('live').textContent = 'Mode hors-ligne (données embarquées)';
-        // afficher quand même la liste statique
-        render();
-      }
-    }
-
-    document.getElementById('q').addEventListener('input', e=>{ query=e.target.value; render(); });
-    document.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click', ()=>{
-      filter = btn.dataset.filter;
-      document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active', b===btn));
-      render();
-    }));
-
-    boot();
-  </script>
+  <script src="market.js"></script>
+  <script src="visualisation.js"></script>
 </body>
 </html>

@@ -207,7 +207,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
-  {at: "2026-12-17 12:10", text: "Nouveau bouton Exchange multi-projets WAX : démo d'exchange listant 26 projets WAX et leurs tokens contre WAXP (marché et soldes simulés, aucun transfert on-chain)."},
+  {at: "2026-12-17 12:10", text: "Nouveau bouton Exchange multi-projets WAX : prix réels (pools Alcor) des tokens de 26 projets WAX, graphiques et lien direct vers Swap WAX. Lecture seule, rien n'est signé."},
   {at: "2026-12-17 07:10", text: "Graphiques de cours : périodes 1 h, 4 h, 1 jour et 1 mois ; affichage immédiat ; chaque graphique est placé en face de son token."},
   {at: "2026-12-16 23:40", text: "Multi swap : lien du bridge corrigé (ancienne adresse hors service). Routes WAX ↔ EOS via Alcor IBC Bridge et EOS ↔ Telos via UtilityX Bridge ; WAX ↔ Telos passe par EOS."},
   {at: "2026-12-16 23:30", text: "Multi swap : diagnostic IBC en lecture seule, qui repère les contrats du bridge sur WAX, EOS, Telos et UX (rien n'est signé)."},
@@ -1197,6 +1197,11 @@ refreshMarket(true);
 (async () => {
   try { await loadTokens(); } catch (e) { setMsg("Impossible de charger les tokens : " + e.message, "err"); }
   if (tokens.has(pairKeys.a) && tokens.has(pairKeys.b) && pairKeys.a !== pairKeys.b) { $("tin").value = pairKeys.a; $("tout").value = pairKeys.b; syncStables(); refreshQuotes(); }
+  { // Lien profond depuis l'Exchange multi-projets : /?in=<clé>&out=<clé>#swap (seules des clés connues sont acceptées)
+    const q = new URLSearchParams(location.search), kv = /^[a-z]{1,7}-[a-z1-5.]{1,12}$/;
+    const a = (q.get("in") || "").toLowerCase(), b = (q.get("out") || "").toLowerCase();
+    if (kv.test(a) && kv.test(b) && a !== b && tokens.has(a) && tokens.has(b)) { $("tin").value = a; $("tout").value = b; syncStables(); refreshQuotes(); }
+  }
   renderMarket();
   setInterval(() => { if (!document.hidden) refreshMarket(); }, 300000);
   await kitReady;
