@@ -55,16 +55,6 @@
   #tabs a.on{color:#111;background:var(--acc);border-color:var(--acc);font-weight:600}
   [data-view][hidden]{display:none}
   .route .path{color:var(--fg);opacity:.85;margin-top:2px}
-  .ms{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
-  .ms ol{margin:0 0 10px;padding-left:20px;display:grid;gap:10px;font-size:14px}
-  #msDiagOut{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut);margin:10px 0 0}
-  .ms .st{font-size:11px}
-  .ms .st.ok{color:#3fb950}
-  .ms .st.ko{color:#f85149}
-  .ms a.btn.dead{opacity:.6;text-decoration:line-through}
-  .ms .note{display:block;color:var(--mut);font-size:12px;margin-top:2px}
-  .ms .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .ms a.btn{padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-decoration:none;font-size:13px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chips button{padding:5px 10px;font-size:12px;font-weight:500;border-radius:999px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
   .chips button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
@@ -121,7 +111,7 @@
   <!-- Onglets : pour ajouter un outil, ajoute un lien ici et une <section data-view="nom"> plus bas -->
   <nav id="tabs">
     <a href="#swap" data-tab="swap">Swap WAX</a>
-    <a href="#multiswap" data-tab="multiswap">Multi swap</a>
+    <a href="/fiatswap/">Fiat swap</a>
     <a href="/exchange/">Exchange multi-projets WAX</a>
   </nav>
 
@@ -150,26 +140,7 @@
   <div id="msg"></div>
   </section>
 
-  <section data-view="multiswap" hidden>
-  <div class="box">
-    <label for="msFrom">Chaîne de départ</label>
-    <div class="row"><select id="msFrom"></select></div>
-  </div>
-  <button class="ghost flip" id="msFlip" title="Inverser">⇅</button>
-  <div class="box">
-    <label for="msTo">Chaîne d'arrivée</label>
-    <div class="row"><select id="msTo"></select></div>
-  </div>
-  <div id="msRoute"></div>
-  <p class="mut">Bêta : guide de route entre chaînes Antelope compatibles Anchor. Le transfert entre chaînes passe par un bridge existant (Antelope IBC) : la signature se fait dans Anchor sur le site du bridge, jamais ici. Faites un petit test avant un gros montant.</p>
-  <details class="ms">
-    <summary>Diagnostic IBC (lecture seule)</summary>
-    <p class="mut">Interroge les nœuds publics de chaque chaîne depuis votre navigateur pour repérer les contrats IBC (pont, wrap.lock). Aucune signature, aucun envoi, aucune donnée enregistrée.</p>
-    <div class="acts"><button class="ghost" id="msDiag">Lancer le diagnostic</button><button class="ghost" id="msCopy" hidden>Copier le résultat</button></div>
-    <pre id="msDiagOut"></pre>
-  </details>
-  </section>
-
+  
 </main>
 </div>
 <footer id="changelog">

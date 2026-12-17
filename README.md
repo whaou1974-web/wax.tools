@@ -44,14 +44,13 @@ Hébergement du front : GitHub Pages, Netlify ou `npx serve` en local. Sur GitHu
 
 Sans GitHub : `npm i -g vercel` puis `vercel --prod` dans le dossier.
 
-## Multi swap (bêta)
+## Fiat swap
 
-- Onglet `#multiswap` : guide de route entre les chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX).
-- Aucune transaction n'est signée par wax.tools pour le transfert entre chaînes : l'onglet renvoie vers des interfaces de bridge Antelope IBC existantes. Aucun bridge maison : un bridge détient des fonds et demande des contrats audités.
-- Chaque lien externe a un voyant de disponibilité (requête sans lecture de réponse) : ● le site répond, ✕ il ne répond pas. La dernière route choisie est mémorisée dans le navigateur.
-- Interfaces listées (`MS_BRIDGES` dans `app.js`), issues de guides publics et dont la disponibilité actuelle n'est pas vérifiée : Alcor IBC Bridge (WAX ↔ EOS, https://alcor.exchange/bridge) et UtilityX Bridge (EOS ↔ Telos, https://www.utilityx.io/bridge). WAX ↔ Telos passe par EOS (deux transferts).
-- UX Network : aucune interface connue. L'ancienne interface de référence ibc.uxnetwork.io ne résout plus (DNS introuvable, constaté le 16/12/2026).
-- Le format de mémo et les contrats IBC ne sont pas confirmés ici : intégrer l'exécution directe dans l'app demande de les vérifier sur la chaîne, comme pour Defibox.
+- Bouton « Fiat swap » dans la barre d'onglets : ouvre `/fiatswap/` (dossier `fiatswap/`, documentation dans `fiatswap/README.md`). Il remplace l'ancien onglet « Multi swap » (guide de bridges IBC), toujours consultable dans l'historique git.
+- Échanges sur un même réseau : EVM (Ethereum, BNB, Polygon, Arbitrum, Optimism, Base, Avalanche) via MetaMask et Li.Fi, et Antelope (WAX, EOS, Telos, XPR) via Anchor et Alcor, avec montants en USD ou en EUR.
+- Pas de passage d'une blockchain à l'autre : aucun bridge n'est construit ni exécuté par le site.
+- Avant de signer sur Antelope, les actions renvoyées par Alcor sont contrôlées (voir `fiatswap/README.md`).
+- Les bibliothèques wallet de cette page sont dans `fiatswap/js/vendor/wharfkit.js`, généré par `vendor/` (même procédure que `wallet.js`).
 
 ## Audit de sécurité (16/12/2026)
 
@@ -73,7 +72,7 @@ Reconstruire `wallet.js` (seulement pour changer de version WharfKit) :
 ```bash
 cd vendor
 npm install --legacy-peer-deps   # le renderer 0.3.7 déclare une dépendance ^0.3.2 sur la session, la version 4.0.2 est utilisée comme avant
-npm run build                    # écrit ../wallet.js, à committer
+npm run build                    # écrit ../wallet.js et ../fiatswap/js/vendor/wharfkit.js, à committer
 ```
 
 Risques restants :
@@ -108,4 +107,4 @@ Corrigé :
 - `ticks` n'a pas de limite de requêtes par IP en lecture (contrairement à `swaps`) : envisager une limite ou un en-tête `Cache-Control` sur les GET, puis `supabase functions deploy ticks`.
 - Le bundle wallet fige les versions mais pas leur sécurité : à reconstruire quand WharfKit publie un correctif.
 - `connect-src` autorise tout `https:` et `wss:` (les nœuds RPC et les wallets en ont besoin) : la CSP bloque l'exécution de scripts non prévus, pas les requêtes sortantes.
-- Les liens de bridge de l'onglet Multi swap viennent de guides publics : le test de disponibilité détecte un domaine mort, pas une page cassée.
+- Fiat swap : les contrats de swap Alcor ne sont confirmés que pour WAX (`swap.alcor`) ; sur EOS, Telos et XPR, le garde-fou contrôle l'émetteur mais pas la destination.

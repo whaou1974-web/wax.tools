@@ -5,9 +5,12 @@
   "description": "Empaquette les bibliothèques wallet (WharfKit) dans wallet.js : le site ne charge plus de code depuis un CDN.",
   "type": "module",
   "scripts": {
-    "build": "esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=../wallet.js"
+    "build": "npm run build:main && npm run build:fiatswap",
+    "build:main": "esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=../wallet.js",
+    "build:fiatswap": "esbuild entry-fiatswap.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=../fiatswap/js/vendor/wharfkit.js"
   },
   "dependencies": {
+    "@wharfkit/web-renderer": "4.0.2",
     "@wharfkit/session": "4.0.2",
     "@wharfkit/web-ui-renderer": "0.3.7",
     "@wharfkit/wallet-plugin-anchor": "4.0.2",
