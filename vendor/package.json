@@ -1,0 +1,19 @@
+{
+  "name": "wax-tools-wallet-bundle",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Empaquette les bibliothèques wallet (WharfKit) dans wallet.js : le site ne charge plus de code depuis un CDN.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=../wallet.js"
+  },
+  "dependencies": {
+    "@wharfkit/session": "4.0.2",
+    "@wharfkit/web-ui-renderer": "0.3.7",
+    "@wharfkit/wallet-plugin-anchor": "4.0.2",
+    "@wharfkit/wallet-plugin-cloudwallet": "4.0.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

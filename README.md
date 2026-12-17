@@ -20,13 +20,13 @@ supabase functions deploy swaps
 supabase secrets set ALLOWED_ORIGIN=https://ton-domaine.tld   # recommandé
 ```
 
-Puis dans `index.html`, renseigne :
+Puis dans `app.js`, renseigne :
 
 ```js
 const SUPABASE = {url: "https://<ref>.supabase.co", anonKey: "<clé anon>"};
 ```
 
-Hébergement du front : GitHub Pages, Netlify ou `npx serve` en local.
+Hébergement du front : GitHub Pages, Netlify ou `npx serve` en local. Sur GitHub Pages ou Netlify, reporte les en-têtes de `vercel.json` (notamment la CSP) dans la configuration de l'hébergeur.
 
 ## Defibox (bêta)
 
@@ -39,7 +39,7 @@ Hébergement du front : GitHub Pages, Netlify ou `npx serve` en local.
 
 1. Crée un dépôt GitHub et mets-y le contenu du dossier (`index.html` à la racine).
 2. Sur vercel.com : Add New > Project > importe le dépôt. Framework : Other. Aucune commande de build, dossier de sortie vide (racine). Deploy.
-3. Dans `index.html`, renseigne `SUPABASE` (URL du projet + clé anon), commit, Vercel redéploie tout seul.
+3. Dans `app.js`, renseigne `SUPABASE` (URL du projet + clé anon), commit, Vercel redéploie tout seul.
 4. Dans Supabase : `supabase secrets set ALLOWED_ORIGIN=https://ton-projet.vercel.app`.
 
 Sans GitHub : `npm i -g vercel` puis `vercel --prod` dans le dossier.
@@ -48,7 +48,8 @@ Sans GitHub : `npm i -g vercel` puis `vercel --prod` dans le dossier.
 
 - Onglet `#multiswap` : guide de route entre les chaînes Antelope compatibles Anchor (WAX, EOS, Telos, UX).
 - Aucune transaction n'est signée par wax.tools pour le transfert entre chaînes : l'onglet renvoie vers des interfaces de bridge Antelope IBC existantes. Aucun bridge maison : un bridge détient des fonds et demande des contrats audités.
-- Interfaces listées (`MS_BRIDGES` dans `index.html`), issues de guides publics et dont la disponibilité actuelle n'est pas vérifiée : Alcor IBC Bridge (WAX ↔ EOS, https://alcor.exchange/bridge) et UtilityX Bridge (EOS ↔ Telos, https://www.utilityx.io/bridge). WAX ↔ Telos passe par EOS (deux transferts).
+- Chaque lien externe a un voyant de disponibilité (requête sans lecture de réponse) : ● le site répond, ✕ il ne répond pas. La dernière route choisie est mémorisée dans le navigateur.
+- Interfaces listées (`MS_BRIDGES` dans `app.js`), issues de guides publics et dont la disponibilité actuelle n'est pas vérifiée : Alcor IBC Bridge (WAX ↔ EOS, https://alcor.exchange/bridge) et UtilityX Bridge (EOS ↔ Telos, https://www.utilityx.io/bridge). WAX ↔ Telos passe par EOS (deux transferts).
 - UX Network : aucune interface connue. L'ancienne interface de référence ibc.uxnetwork.io ne résout plus (DNS introuvable, constaté le 16/12/2026).
 - Le format de mémo et les contrats IBC ne sont pas confirmés ici : intégrer l'exécution directe dans l'app demande de les vérifier sur la chaîne, comme pour Defibox.
 
@@ -62,11 +63,22 @@ Corrigé :
 - En-têtes de sécurité Vercel (anti-iframe, nosniff, HSTS…).
 - Chargement du wallet non bloquant.
 
+Mise à jour du 17/12/2026 :
+- Les bibliothèques wallet (WharfKit, mêmes versions qu'avant) sont empaquetées dans `wallet.js` : le site ne charge plus de code depuis esm.sh. Le script de l'app est dans `app.js`.
+- CSP complète dans `vercel.json` : `script-src 'self'` (plus aucun script en ligne ni venant d'un CDN). Testé dans Chromium : aucune violation, la fenêtre de connexion wallet s'ouvre. Une vraie connexion Anchor reste à essayer sur le site publié.
+- `ALLOWED_ORIGIN` : voir la section Déploiement ; doit être défini sur le domaine du site.
+
+Reconstruire `wallet.js` (seulement pour changer de version WharfKit) :
+
+```bash
+cd vendor
+npm install --legacy-peer-deps   # le renderer 0.3.7 déclare une dépendance ^0.3.2 sur la session, la version 4.0.2 est utilisée comme avant
+npm run build                    # écrit ../wallet.js, à committer
+```
+
 Risques restants :
-- Les bibliothèques wallet sont chargées depuis esm.sh (versions fixées, dépendances indirectes non figées). Pour plus de sécurité : les empaqueter dans le projet.
 - Alcor et Defibox restent des tiers : la route Defibox est en bêta (mémo non confirmé directement sur la chaîne).
 - `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
-- Aucune CSP complète sur les scripts (elle casserait les wallets sans tests réels).
 
 ## Exchange multi-projets WAX
 
@@ -94,4 +106,6 @@ Corrigé :
 - Vérifier les contrats de `projects.json` (voir plus haut).
 - Définir `supabase secrets set ALLOWED_ORIGIN=https://waxtools.vercel.app` : sans cela, `ticks` et `swaps` répondent à toutes les origines (`*`).
 - `ticks` n'a pas de limite de requêtes par IP en lecture (contrairement à `swaps`) : envisager une limite ou un en-tête `Cache-Control` sur les GET, puis `supabase functions deploy ticks`.
-- La CSP du site principal ne contient que `frame-ancestors`, `base-uri`, `object-src`, `form-action` : une CSP `script-src` demande d'autoriser esm.sh (WharfKit) et de la tester avec les portefeuilles avant mise en production.
+- Le bundle wallet fige les versions mais pas leur sécurité : à reconstruire quand WharfKit publie un correctif.
+- `connect-src` autorise tout `https:` et `wss:` (les nœuds RPC et les wallets en ont besoin) : la CSP bloque l'exécution de scripts non prévus, pas les requêtes sortantes.
+- Les liens de bridge de l'onglet Multi swap viennent de guides publics : le test de disponibilité détecte un domaine mort, pas une page cassée.
