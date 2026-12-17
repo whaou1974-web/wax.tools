@@ -118,6 +118,7 @@
   <nav id="tabs">
     <a href="#swap" data-tab="swap">Swap WAX</a>
     <a href="#multiswap" data-tab="multiswap">Multi swap</a>
+    <a href="/exchange/">Exchange multi-projets WAX</a>
   </nav>
 
   <section data-view="swap" class="swapgrid">
@@ -206,6 +207,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-17 12:10", text: "Nouveau bouton Exchange multi-projets WAX : démo d'exchange listant 26 projets WAX et leurs tokens contre WAXP (marché et soldes simulés, aucun transfert on-chain)."},
   {at: "2026-12-17 07:10", text: "Graphiques de cours : périodes 1 h, 4 h, 1 jour et 1 mois ; affichage immédiat ; chaque graphique est placé en face de son token."},
   {at: "2026-12-16 23:40", text: "Multi swap : lien du bridge corrigé (ancienne adresse hors service). Routes WAX ↔ EOS via Alcor IBC Bridge et EOS ↔ Telos via UtilityX Bridge ; WAX ↔ Telos passe par EOS."},
   {at: "2026-12-16 23:30", text: "Multi swap : diagnostic IBC en lecture seule, qui repère les contrats du bridge sur WAX, EOS, Telos et UX (rien n'est signé)."},

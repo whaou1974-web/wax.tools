@@ -1,0 +1,86 @@
+﻿[
+  {"id":"dawn-of-victory","name":"Dawn of Victory","category":"GameFi","website":"https://dawnofvictory.io","tokens":[
+    {"symbol":"DOVX","name":"DOV X","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVF","name":"DOV Fire","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVR","name":"DOV Rise","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVH","name":"DOV Hero","contract":"dovtokenxxxx","precision":4},
+    {"symbol":"DOVS","name":"DOV Star","contract":"dovtokenxxxx","precision":4}
+  ]},
+  {"id":"alien-worlds","name":"Alien Worlds","category":"GameFi","website":"https://alienworlds.io","tokens":[
+    {"symbol":"TLM","name":"Trilium","contract":"alien.worlds","precision":4}
+  ]},
+  {"id":"farmers-world","name":"Farmers World","category":"GameFi","website":"https://farmersworld.io","tokens":[
+    {"symbol":"FWF","name":"Farmers World Food","contract":"farmerstoken","precision":4},
+    {"symbol":"FWW","name":"Farmers World Wood","contract":"farmerstoken","precision":4},
+    {"symbol":"FWG","name":"Farmers World Gold","contract":"farmerstoken","precision":4}
+  ]},
+  {"id":"taco","name":"Taco","category":"DeFi/GameFi","website":"https://tacocrypto.io","tokens":[
+    {"symbol":"TACO","name":"Taco","contract":"t.taco","precision":4}
+  ]},
+  {"id":"neftyblocks","name":"NeftyBlocks","category":"NFT","website":"https://neftyblocks.com","tokens":[
+    {"symbol":"NEFTY","name":"NeftyBlocks","contract":"token.nefty","precision":8}
+  ]},
+  {"id":"waxdao","name":"WaxDAO","category":"DAO/DeFi","website":"https://waxdao.io","tokens":[
+    {"symbol":"WAXDAO","name":"WaxDAO","contract":"token.waxdao","precision":4}
+  ]},
+  {"id":"blockchain-brawlers","name":"Blockchain Brawlers","category":"GameFi","website":"https://www.bcbrawlers.com","tokens":[
+    {"symbol":"BRWL","name":"Brawler","contract":"brawlertoken","precision":4}
+  ]},
+  {"id":"rplanet","name":"R-Planet","category":"GameFi","website":"https://rplanet.io","tokens":[
+    {"symbol":"AETHER","name":"Aether","contract":"e.rplanet","precision":4}
+  ]},
+  {"id":"kryptokumas","name":"KryptoKumas","category":"GameFi/NFT","website":"https://kryptokumas.com","tokens":[
+    {"symbol":"KUMA","name":"Kuma","contract":"kumatokenxxx","precision":4}
+  ]},
+  {"id":"novopangea","name":"Novopangea","category":"GameFi","website":"https://novopangea.io","tokens":[
+    {"symbol":"NOVO","name":"Novo","contract":"novotoken.gm","precision":4}
+  ]},
+  {"id":"dungeon-master","name":"Dungeon Master","category":"GameFi","website":"https://dungeonmaster.io","tokens":[
+    {"symbol":"DMT","name":"DMT","contract":"dungeonmaster","precision":4}
+  ]},
+  {"id":"pixel-journey","name":"Pixel Journey","category":"GameFi/NFT","website":"https://pixeljourney.xyz","tokens":[
+    {"symbol":"PXJ","name":"Pixel Journey","contract":"pixeljourney","precision":4}
+  ]},
+  {"id":"waxfusion","name":"WAXFusion","category":"DeFi","website":"https://waxfusion.io","tokens":[
+    {"symbol":"LSWAX","name":"Liquid Staked WAX","contract":"token.fusion","precision":8}
+  ]},
+  {"id":"wombat","name":"Wombat","category":"Infrastructure/GameFi","website":"https://www.wombat.app","tokens":[
+    {"symbol":"WOMBAT","name":"Wombat","contract":"wombattokens","precision":6}
+  ]},
+  {"id":"aphelium","name":"Aphelium","category":"GameFi","website":"https://aphelium.game","tokens":[
+    {"symbol":"APH","name":"Aphelium","contract":"apheliumgame","precision":4}
+  ]},
+  {"id":"castles-nft","name":"Castles NFT","category":"GameFi","website":"https://castlesnft.io","tokens":[
+    {"symbol":"MSOURCE","name":"Metasource","contract":"metasource.gm","precision":4}
+  ]},
+  {"id":"mocean","name":"M.Ocean","category":"GameFi","website":"https://mocean.game","tokens":[
+    {"symbol":"OCEAN","name":"Ocean","contract":"oceantoken.gm","precision":4}
+  ]},
+  {"id":"skatecoin","name":"Skatecoin","category":"GameFi","website":"https://www.skatecoin.io","tokens":[
+    {"symbol":"SKATE","name":"Skatecoin","contract":"skatecoinwax","precision":8}
+  ]},
+  {"id":"metaminecraft","name":"MetaMinecraft","category":"GameFi","website":"https://metaminecraft.world","tokens":[
+    {"symbol":"MCW","name":"MetaMinecraft","contract":"metaminecraft","precision":4}
+  ]},
+  {"id":"galaxy-coins","name":"Galaxy Coins","category":"GameFi","website":"https://galaxycoins.io","tokens":[
+    {"symbol":"GCOIN","name":"Galaxy Coin","contract":"galaxycoins","precision":4}
+  ]},
+  {"id":"waxbet","name":"WAXBet","category":"GameFi","website":"https://waxbet.io","tokens":[
+    {"symbol":"BET","name":"WAXBet","contract":"betdividends","precision":4}
+  ]},
+  {"id":"clash-dome","name":"ClashDome","category":"GameFi","website":"https://clashdome.io","tokens":[
+    {"symbol":"LUDIO","name":"Ludio","contract":"clashdometkn","precision":4}
+  ]},
+  {"id":"green-rabbit","name":"Green Rabbit","category":"GameFi","website":"https://greenrabbitgame.io","tokens":[
+    {"symbol":"SHELL","name":"Shell","contract":"token.green","precision":4}
+  ]},
+  {"id":"starship","name":"StarShip","category":"GameFi","website":"https://starship.game","tokens":[
+    {"symbol":"STAR","name":"Star","contract":"starshipgame","precision":4}
+  ]},
+  {"id":"nifty-wizards","name":"Nifty Wizards","category":"GameFi","website":"https://niftywizards.net","tokens":[
+    {"symbol":"DUST","name":"Dust","contract":"niftywizards","precision":4}
+  ]},
+  {"id":"battleminers","name":"BattleMiners","category":"GameFi","website":"https://battleminers.io","tokens":[
+    {"symbol":"BTLM","name":"BattleMiners","contract":"btlm.token","precision":4}
+  ]}
+]

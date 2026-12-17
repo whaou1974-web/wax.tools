@@ -67,3 +67,11 @@ Risques restants :
 - Alcor et Defibox restent des tiers : la route Defibox est en bêta (mémo non confirmé directement sur la chaîne).
 - `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
 - Aucune CSP complète sur les scripts (elle casserait les wallets sans tests réels).
+
+## Exchange multi-projets WAX (démo)
+
+- Bouton « Exchange multi-projets WAX » dans la barre d'onglets : ouvre `/exchange/`.
+- Dossier `exchange/` : liste des projets WAX et de leurs tokens (`data/projects.json`), échange token ↔ WAXP, graphique, carnet, trades, page `visualisation.html`.
+- Démo uniquement : `mock-api.js` simule le marché (prix, carnet, soldes) dans le navigateur, sans backend, donc compatible Vercel. Aucun transfert on-chain, aucune clé, aucune signature.
+- Pour ajouter un projet : ajoute-le dans `exchange/data/projects.json` (même format).
+- Un exchange réel demande un smart contract Antelope audité, des prix/liquidités réels et une signature via Anchor.
