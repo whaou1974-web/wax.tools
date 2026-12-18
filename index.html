@@ -59,6 +59,10 @@
   .chips button{padding:5px 10px;font-size:12px;font-weight:500;border-radius:999px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
   .chips button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
   #stableWarn{margin-top:6px}
+  option.liqw{background:#f5d76e;color:#111}
+  option.liqd{background:#3ecf8e;color:#111}
+  option.liqb{background:linear-gradient(90deg,#f5d76e,#3ecf8e);color:#111}
+  .legend{margin:6px 0 0;font-size:12px}
   #changelog{max-width:880px;margin:28px auto 0;padding-top:14px;border-top:1px solid var(--line)}
   #changelog h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600}
   #log{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
@@ -121,6 +125,7 @@
     <label>Vous payez</label>
     <input class="find" id="findIn" type="search" placeholder="Rechercher un token (nom ou contrat)" autocomplete="off" aria-label="Rechercher le token à payer">
     <div class="row"><input id="amt" inputmode="decimal" placeholder="0.0"><select id="tin"></select></div>
+    <p class="mut legend">🟡 liquidité WAX · 🟢 liquidité DOVX, DOVF, DOVR, DOVS, DOVH</p>
   </div>
   <button class="ghost flip" id="flip" title="Inverser">⇅</button>
   <div id="mkIn" class="mk"></div>
@@ -131,6 +136,7 @@
     <div class="row"><input id="out" readonly placeholder="0.0"><select id="tout"></select></div>
     <div id="stables" class="chips" aria-label="Stablecoins"></div>
     <div id="stableWarn" class="warn"></div>
+    <p class="mut legend">🟡 liquidité WAX · 🟢 liquidité DOVX, DOVF, DOVR, DOVS, DOVH</p>
   </div>
   <div id="mkOut" class="mk"></div>
 

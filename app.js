@@ -30,6 +30,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-18 23:45", text: "Swap WAX : dans les listes de tokens, 🟡 jaune = liquidité en WAX, 🟢 vert = liquidité avec DOVX, DOVF, DOVR, DOVS ou DOVH."},
   {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},
   {at: "2026-12-18 16:29", text: "Sécurité : les crawlers d'intelligence artificielle et les bots automatisés sont désormais bloqués ou défiés à l'entrée du site."},
   {at: "2026-12-18 11:35", text: "Nouvel outil WAXP Toolkit : 791 projets WAX, 2 286 tokens et 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité), avec recherche de projet et token actif. Données lues depuis Alcor, avec des sources publiques Hyperion, AtomicAssets et RPC pour les modules associés."},
@@ -276,6 +277,36 @@ const adapters = {
 
 /* ====================== AGRÉGATEUR ====================== */
 let allOpts = [];
+/* Liquidité : 🟡 le token a un pool avec au moins 10 WAX ; 🟢 il a un pool avec un token DOV (contrat dovvaultfort).
+   Lu sur les pools Alcor, Defibox et Taco déjà chargés. */
+const DOV = {contract: "dovvaultfort", syms: new Set(["DOVX", "DOVF", "DOVR", "DOVS", "DOVH"])};
+const MIN_WAX_LIQ = 10;
+const liqFlags = new Map();
+function buildLiq() {
+  const asExt = (q, contract) => { const a = parseAsset(q); return {sym: a.sym, contract, amount: a.amount}; };
+  const edges = [];
+  for (const r of adapters.alcor.byId?.values() ?? []) if (r.active !== false) edges.push([asExt(r.tokenA.quantity, r.tokenA.contract), asExt(r.tokenB.quantity, r.tokenB.contract)]);
+  for (const p of adapters.defibox.pairs ?? []) {
+    const a = adapters.defibox.sym(p.token0), b = adapters.defibox.sym(p.token1);
+    edges.push([{...a, amount: parseAsset(p.reserve0).amount}, {...b, amount: parseAsset(p.reserve1).amount}]);
+  }
+  for (const p of adapters.taco.pairs ?? []) edges.push([adapters.taco.ext(p.pool1), adapters.taco.ext(p.pool2)]);
+  liqFlags.clear();
+  const mark = (u, v) => {
+    const k = tokenKey(u), f = liqFlags.get(k) ?? {wax: false, dov: false};
+    if (v.sym === "WAX" && v.contract === "eosio.token" && v.amount >= MIN_WAX_LIQ && k !== tokenKey(v)) f.wax = true;
+    if (DOV.syms.has(v.sym) && v.contract === DOV.contract && v.amount > 0 && k !== tokenKey(v)) f.dov = true;
+    liqFlags.set(k, f);
+  };
+  for (const [x, y] of edges) { mark(x, y); mark(y, x); }
+}
+const flagClass = k => { const f = liqFlags.get(k); return f ? (f.wax && f.dov ? "liqb" : f.wax ? "liqw" : f.dov ? "liqd" : "") : ""; };
+function mkOption(o) {
+  const c = flagClass(o.k), f = liqFlags.get(o.k);
+  const op = new Option(`${f?.wax ? "🟡" : ""}${f?.dov ? "🟢" : ""}${f && (f.wax || f.dov) ? " " : ""}${o.label}`, o.k); // texte, pas de HTML
+  if (c) op.className = c;
+  return op;
+}
 const weight = k => market.liq.get(k) ?? (market.px.has(k) ? 1 : 0);
 // Tokens actifs d'abord (liquidité en WAX décroissante), puis les autres par ordre alphabétique
 function orderOpts() {
@@ -284,14 +315,14 @@ function orderOpts() {
     const sel = $(id), find = $(id === "tin" ? "findIn" : "findOut");
     if (find.value) continue;                       // recherche en cours : on ne touche pas à la liste
     const cur = sel.value;
-    sel.replaceChildren(...allOpts.map(o => new Option(o.label, o.k)));
+    sel.replaceChildren(...allOpts.map(mkOption));
     if (cur) sel.value = cur;
   }
 }
 /* Recherche : filtre la liste (nom ou contrat), meilleurs résultats d'abord ; Entrée choisit le premier. */
 function setupFinder(inputId, selId) {
   const inp = $(inputId), sel = $(selId);
-  const fill = list => sel.replaceChildren(...list.map(o => new Option(o.label, o.k)));
+  const fill = list => sel.replaceChildren(...list.map(mkOption));
   const rank = (o, q) => {
     const s = o.t.sym.toLowerCase(), c = o.t.contract.toLowerCase();
     return s === q ? 0 : s.startsWith(q) ? 1 : c === q ? 2 : s.includes(q) ? 3 : c.includes(q) ? 4 : 9;
@@ -315,8 +346,9 @@ async function loadTokens() {
   }));
   const sorted = [...tokens.entries()];
   allOpts = sorted.map(([k, t]) => ({k, t, label: `${t.sym} (${t.contract})`}));
+  buildLiq();
 
-  for (const sel of [$("tin"), $("tout")]) sel.replaceChildren(...allOpts.map(o => new Option(o.label, o.k))); // texte, pas de HTML
+  for (const sel of [$("tin"), $("tout")]) sel.replaceChildren(...allOpts.map(mkOption));
   if (tokens.has("wax-eosio.token")) $("tin").value = "wax-eosio.token";
   $("tout").selectedIndex = Math.min(1, $("tout").options.length - 1);
   buildStables();
