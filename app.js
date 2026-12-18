@@ -23,6 +23,10 @@ const ADAPTERS_CONFIG = {
   // Routeur WaxOnEdge / NeftyBlocks : DÉSACTIVÉ (le site WaxOnEdge a fermé, l'API n'est plus garantie ; un domaine
   // abandonné pourrait être repris par un tiers). Réactiver seulement après accord et vérification de l'API.
   // Réponse lue d'après le code du composant : non testée ici -> comparaison seulement (verified:false).
+  // Alcor Market (carnet d'ordres, contrat alcordexmain) : COMPARAISON SEULEMENT. Mémo relevé sur la tx 6e79bccc… :
+  // "<montant voulu> <SYM>@<contrat>" = ordre à prix limite ; sans contrepartie il reste ouvert dans le carnet (pas de remboursement).
+  // Exécution à n'activer qu'après test réel (remplissage partiel, frais, relecture du carnet avant signature).
+  alcormarket: {enabled: true, verified: false, beta: true, contract: "alcordexmain"},
   woe:     {enabled: false, verified: false, beta: true, api: "https://rates.neftyblocks.com",
             allowed: ["swap.alcor", "swap.box", "swap.taco"]},
 };
@@ -30,6 +34,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-19 00:10", text: "Alcor Market (carnet d'ordres) ajouté en comparaison, y compris dans les chemins à plusieurs étapes. Exécution pas encore activée."},
   {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},
   {at: "2026-12-18 16:29", text: "Sécurité : les crawlers d'intelligence artificielle et les bots automatisés sont désormais bloqués ou défiés à l'entrée du site."},
   {at: "2026-12-18 11:35", text: "Nouvel outil WAXP Toolkit : 791 projets WAX, 2 286 tokens et 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité), avec recherche de projet et token actif. Données lues depuis Alcor, avec des sources publiques Hyperion, AtomicAssets et RPC pour les modules associés."},
@@ -238,6 +243,78 @@ const adapters = {
     },
   },
 
+  // Alcor Market : carnet d'ordres. Tables lues d'après l'ABI de alcordexmain : markets (scope alcordexmain),
+  // buyorder / sellorder (scope = id du marché). Ordre : id, account, bid, ask, unit_price, timestamp.
+  alcormarket: {
+    label: "Alcor Market",
+    markets: null, books: new Map(),
+    symOf(e) { const [d, s] = String(e.sym).split(","); return {sym: s, dec: parseInt(d, 10), contract: e.contract}; },
+    async load() {
+      const c = ADAPTERS_CONFIG.alcormarket;
+      this.markets ??= await tableRows(c.contract, c.contract, "markets");
+      return this.markets;
+    },
+    async loadTokens() { return (await this.load()).flatMap(m => [this.symOf(m.base_token), this.symOf(m.quote_token)]); },
+    // Lit tout le carnet d'un côté (max 3 000 ordres : au-delà on refuse, le meilleur prix pourrait manquer)
+    async book(marketId, table) {
+      const key = `${marketId}|${table}`, c = this.books.get(key);
+      if (c && Date.now() - c.at < 20000) return c.rows;
+      const code = ADAPTERS_CONFIG.alcormarket.contract;
+      let rows = [], more = true, lower = "", pages = 0;
+      while (more && pages++ < 6) {
+        const r = await rpc("/v1/chain/get_table_rows", {code, scope: String(marketId), table, json: true, limit: 500, lower_bound: lower});
+        if (!Array.isArray(r.rows)) throw new Error("Carnet illisible");
+        rows = rows.concat(r.rows); more = !!r.more; lower = r.next_key;
+      }
+      if (more) throw new Error("Carnet trop long : non lu en entier, route ignorée");
+      this.books.set(key, {at: Date.now(), rows});
+      return rows;
+    },
+    async quote({tin, tout, amount, slipPct}) {
+      const c = ADAPTERS_CONFIG.alcormarket;
+      const same = (a, b) => a.sym === b.sym && a.contract === b.contract;
+      const m = (await this.load()).find(m => {
+        const b = this.symOf(m.base_token), q = this.symOf(m.quote_token);
+        return (same(b, tin) && same(q, tout)) || (same(q, tin) && same(b, tout));
+      });
+      if (!m) throw new Error("Pas de marché direct");
+      if (m.frozen) throw new Error("Marché gelé");
+      if (Number(m.fee) !== 0) throw new Error("Frais de marché non nuls : route ignorée (unité à confirmer)");
+      const base = this.symOf(m.base_token), quote = this.symOf(m.quote_token);
+      const selling = same(quote, tin);          // on envoie le token « quote » : on vend, face aux ordres d'achat
+      const min = parseAsset(selling ? m.min_sell : m.min_buy).amount;
+      if (amount < min) throw new Error(`Montant sous le minimum du marché (${min} ${tin.sym})`);
+      // chaque ordre : quantité en base et en quote, repérées par leur symbole (pas par le nom de champ)
+      const orders = [];
+      for (const o of await this.book(m.id, selling ? "buyorder" : "sellorder")) {
+        const x = parseAsset(o.bid), y = parseAsset(o.ask);
+        const b = x.sym === base.sym ? x : y.sym === base.sym ? y : null, q = x.sym === quote.sym ? x : y.sym === quote.sym ? y : null;
+        if (!b || !q || !(b.amount > 0) || !(q.amount > 0)) continue;
+        orders.push({b: b.amount, q: q.amount, p: b.amount / q.amount});   // p = base par quote
+      }
+      if (!orders.length) throw new Error("Carnet vide");
+      orders.sort((a, z) => selling ? z.p - a.p : a.p - z.p);               // meilleur prix d'abord
+      let rest = amount, out = 0, used = 0;
+      for (const o of orders) {
+        if (rest <= 1e-12) break;
+        if (selling) { const t = Math.min(rest, o.q); out += t * o.p; rest -= t; }
+        else { const t = Math.min(rest / o.p, o.q); out += t; rest -= t * o.p; }
+        used++;
+      }
+      if (rest > amount * 1e-9) throw new Error("Carnet insuffisant pour ce montant");
+      const factor = Math.pow(10, tout.dec);
+      out = Math.floor(out * factor + 1e-9) / factor;
+      const minUnits = Math.floor(out * (1 - slipPct / 100) * factor);
+      if (!(minUnits >= 1) || !Number.isSafeInteger(minUnits)) throw new Error("Montant trop faible");
+      const minStr = (minUnits / factor).toFixed(tout.dec);
+      const bestRate = selling ? orders[0].p : 1 / orders[0].p;           // tout par tin au meilleur ordre
+      const impact = (1 - (out / amount) / bestRate) * 100;
+      return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
+              detail: `marché ${m.id} · ${used} ordre(s) du carnet · comparaison seulement`,
+              info: {feePct: 0, pools: [{liq: `carnet : ${orders.length} ordres`, spot: bestRate}]}, check: () => true};
+    },
+  },
+
   // WaxOnEdge : l'API renvoie des transferts prêts à signer (parfois plusieurs, routes divisées entre DEX).
   // Tout vient d'un serveur tiers : chaque destination doit être dans la liste autorisée, sinon la route est ignorée.
   woe: {
@@ -402,7 +479,7 @@ function seqs(arr, n) {
   return arr.flatMap(x => seqs(arr.filter(y => y !== x), n - 1).map(rest => [x, ...rest]));
 }
 async function planMulti({tin, tout, amount, slipPct, receiver}) {
-  const names = Object.keys(adapters).filter(n => ADAPTERS_CONFIG[n].enabled && ADAPTERS_CONFIG[n].verified);
+  const names = Object.keys(adapters).filter(n => ADAPTERS_CONFIG[n].enabled);
   const hubs = pickHubs(tin, tout);
   // un même devis n'est demandé qu'une fois (les chaînes partagent leurs premières étapes)
   const cache = new Map();
@@ -430,7 +507,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
     }
     const last = legs[legs.length - 1], n = legs.length;
     return {
-      name: dexes.join("+"), label: dexes.map(d => adapters[d].label).join(" → "), multi: true, verified: true,
+      name: dexes.join("+"), label: dexes.map(d => adapters[d].label).join(" → "), multi: true, verified: dexes.every(d => ADAPTERS_CONFIG[d].verified),
       beta: dexes.some(d => ADAPTERS_CONFIG[d].beta),
       out: last.out, minOut: last.minOut, impact: imp,
       detail: `${n} étapes via ${via.map(v => v.sym).join(" puis ")} · ${n} signatures`,
