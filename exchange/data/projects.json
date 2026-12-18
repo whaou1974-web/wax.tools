@@ -27,7 +27,7 @@
     {"symbol":"BRWL","name":"Brawler","contract":"brawlertoken","precision":4}
   ]},
   {"id":"rplanet","name":"R-Planet","category":"GameFi","website":"https://rplanet.io","tokens":[
-    {"symbol":"AETHER","name":"Aether","contract":"e.rplanet","precision":4}
+    {"symbol":"AETHER","name":"Aether","contract":"token.aether","precision":4}
   ]},
   {"id":"kryptokumas","name":"KryptoKumas","category":"GameFi/NFT","website":"https://kryptokumas.com","tokens":[
     {"symbol":"KUMA","name":"Kuma","contract":"kumatokenxxx","precision":4}
@@ -35,8 +35,8 @@
   {"id":"novopangea","name":"Novopangea","category":"GameFi","website":"https://novopangea.io","tokens":[
     {"symbol":"NOVO","name":"Novo","contract":"tokens.novo","precision":4}
   ]},
-  {"id":"dungeon-master","name":"Dungeon Master","category":"GameFi","website":"https://dungeonmaster.io","tokens":[
-    {"symbol":"DMT","name":"DMT","contract":"dungeonmaster","precision":4}
+  {"id":"defi-mining","name":"DeFi Mining","category":"GameFi","tokens":[
+    {"symbol":"DMT","name":"DMT","contract":"defiminingtf","precision":4}
   ]},
   {"id":"pixel-journey","name":"Pixel Journey","category":"GameFi/NFT","website":"https://pixeljourney.xyz","tokens":[
     {"symbol":"PXJ","name":"Pixel Journey","contract":"pixeljourney","precision":4}
