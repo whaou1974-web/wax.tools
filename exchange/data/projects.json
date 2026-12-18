@@ -48,10 +48,10 @@
     {"symbol":"WOMBAT","name":"Wombat","contract":"wombattokens","precision":6}
   ]},
   {"id":"aphelium","name":"Aphelium","category":"GameFi","website":"https://aphelium.game","tokens":[
-    {"symbol":"APH","name":"Aphelium","contract":"apheliumgame","precision":4}
+    {"symbol":"APH","name":"Aphelium","contract":"e.rplanet","precision":4}
   ]},
   {"id":"castles-nft","name":"Castles NFT","category":"GameFi","website":"https://castlesnft.io","tokens":[
-    {"symbol":"MSOURCE","name":"Metasource","contract":"metasource.gm","precision":4}
+    {"symbol":"MSOURCE","name":"Metasource","contract":"msourcetoken","precision":4}
   ]},
   {"id":"mocean","name":"M.Ocean","category":"GameFi","website":"https://mocean.game","tokens":[
     {"symbol":"OCEAN","name":"Ocean","contract":"oceantoken.gm","precision":4}
@@ -63,7 +63,7 @@
     {"symbol":"MCW","name":"MetaMinecraft","contract":"metaminecraft","precision":4}
   ]},
   {"id":"galaxy-coins","name":"Galaxy Coins","category":"GameFi","website":"https://galaxycoins.io","tokens":[
-    {"symbol":"GCOIN","name":"Galaxy Coin","contract":"galaxycoins","precision":4}
+    {"symbol":"GCOIN","name":"Galaxy Coin","contract":"galaxycoins1","precision":4}
   ]},
   {"id":"waxbet","name":"WAXBet","category":"GameFi","website":"https://waxbet.io","tokens":[
     {"symbol":"BET","name":"WAXBet","contract":"betdividends","precision":4}
@@ -75,7 +75,7 @@
     {"symbol":"SHELL","name":"Shell","contract":"token.gr","precision":4}
   ]},
   {"id":"starship","name":"StarShip","category":"GameFi","website":"https://starship.game","tokens":[
-    {"symbol":"STAR","name":"Star","contract":"starshipgame","precision":4}
+    {"symbol":"STAR","name":"Star","contract":"starcadiatok","precision":4}
   ]},
   {"id":"nifty-wizards","name":"Nifty Wizards","category":"GameFi","website":"https://niftywizards.net","tokens":[
     {"symbol":"DUST","name":"Dust","contract":"niftywizards","precision":4}
