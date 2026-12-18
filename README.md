@@ -6,8 +6,19 @@ Agrégateur de swap WAX (Alcor + Defibox) avec journal d'historique sur Supabase
 
 - Les clés privées ne passent jamais par l'application ni par Supabase : la signature se fait dans Anchor ou Cloud Wallet.
 - Supabase chiffre les données au repos et en transit (TLS). La table `swaps` ne contient que des infos déjà publiques sur la chaîne.
-- RLS activée, aucun accès direct pour la clé `anon` : tout passe par l'Edge Function `swaps` (clé service_role côté serveur, validation des champs, limite de 10 entrées/min/compte).
+- RLS activée, aucun accès direct pour la clé `anon` : tout passe par l'Edge Function `swaps` (clé service_role côté serveur, validation des champs, limites de débit partagées en base : 20 écritures/min/compte, 120/min globales).
 - Le navigateur n'envoie que `{account, tx_id}` : la fonction relit la transaction sur la chaîne (Hyperion) et ne garde que le transfert vérifié du compte vers `swap.alcor` ou `swap.box`. Une transaction introuvable n'est pas enregistrée.
+
+## Anti-bot / anti-IA (18/12/2026)
+
+Protection appliquée côté Vercel (aucune modification du code nécessaire) :
+
+- `vercel firewall managed-rulesets update ai-bots --group ai-crawlers --action deny`
+- `vercel firewall managed-rulesets update ai-bots --group ai-assistants --action deny`
+- `vercel firewall managed-rulesets update bot-protection --action challenge`
+- `vercel firewall publish` (après relecture de `vercel firewall diff`)
+
+`robots.txt` refuse aussi les principaux crawlers d'IA et l'en-tête `X-Robots-Tag: noai, noimageai` est envoyé sur toutes les pages. Les clients non-navigateur (curl, scripts) reçoivent une page de vérification : c'est le comportement attendu de Bot Protection.
 
 ## Déploiement
 
@@ -75,19 +86,33 @@ npm install --legacy-peer-deps   # le renderer 0.3.7 déclare une dépendance ^0
 npm run build                    # écrit ../wallet.js et ../fiatswap/js/vendor/wharfkit.js, à committer
 ```
 
+### Audit de sécurité du backend (18/12/2026)
+
+Vérifié sur le site publié et le projet Supabase `lycgvwhmempudmgwayyr` :
+
+- **Origines non restreintes** : `swaps` et `ticks` répondaient `Access-Control-Allow-Origin: *` à n'importe quel site. Corrigé : secret `ALLOWED_ORIGIN=https://waxtools.vercel.app` et refus serveur (403) de toute origine non autorisée, avec `Vary: Origin`.
+- **Limite de débit inefficace** : la limite de la fonction `swaps` vivait dans la mémoire de chaque isolat et lisait `x-forwarded-for` (falsifiable) ; 25 requêtes avec la même IP n'avaient jamais déclenché de 429. Corrigé : table `rate_limits` + fonction `rate_limit_check` atomique (migration `0003_hardening.sql`), limites globales, par compte et par empreinte réseau, appliquées aussi aux lectures.
+- **`ticks` POST ouvert à tous** : n'importe qui pouvait déclencher la collecte. Corrigé : limite globale d'un relevé par fenêtre de 4 min, partagée avec `pg_cron`.
+- **Boucle possible sur la pagination d'Alcor** : `more: true` sans `next_key` valide faisait tourner la fonction jusqu'au timeout. Corrigé : garde-fou (clé suivante connue, 100 pages maximum).
+- **Mémo de la chaîne stocké tel quel** dans `swaps.min_out` : caractères de contrôle retirés avant écriture.
+- **Réponses sans cache** : `Cache-Control: no-store` sur le journal, cache court (60 s / 300 s) sur les cours publics.
+- **Défense en profondeur SQL** : `revoke ... from public` sur les tables, bornes vérifiées dans `price_series`, contraintes de valeurs finies sur `price_ticks`, nettoyage quotidien des compteurs.
+
+Vérifié sans anomalie : accès direct `anon` refusé sur `swaps`, `price_ticks` et `price_series` (401/42501 en production), aucune clé `service_role` dans le dépôt ni dans le navigateur, CSP `script-src 'self'` sur le site publié, `innerHTML` alimenté uniquement avec des données échappées ou figées.
+
 Risques restants :
 - Alcor et Defibox restent des tiers : la route Defibox est en bêta (mémo non confirmé directement sur la chaîne).
-- `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
+- `ALLOWED_ORIGIN` est maintenant défini sur `https://waxtools.vercel.app`. Un appelant hors navigateur (curl) n'envoie pas d'origine : il reste soumis aux limites de débit, mais pas au filtrage d'origine.
 
 ## WAXP Toolkit
 
 - Bouton « WAXP Toolkit » dans la barre d'onglets : ouvre `/waxp-toolkit/` (page séparée, CSS et scripts propres).
-- Explore **791 projets/émetteurs WAX** et les **2 286 tokens** du référentiel public Alcor (`wax-tokens.json`, figé dans le dépôt) : recherche par nom, catégorie, token ou contrat, filtres des tokens (vérifiés, non vérifiés, scam, avec prix) et bouton « Utiliser » pour charger un token dans tous les modules.
+- Explore **791 projets/émetteurs WAX** et les **2 286 tokens** du référentiel public Alcor (`wax-tokens.json` en repli, mis à jour en direct via l'API Alcor) : recherche par nom, catégorie, token ou contrat, filtres des tokens (vérifiés, non vérifiés, scam, avec prix) et bouton « Utiliser » pour charger un token dans tous les modules.
 - Un projet peut avoir plusieurs tokens : le sélecteur « Token à analyser » choisit le token actif qui contextualise les 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité, Tokens WAX, Vue d'ensemble).
-- Les données de marché, positions et scans sont **simulées** (démo) : aucune clé, aucune signature, aucune transaction. Seul le référentiel de tokens provient d'une API publique.
+- Les valeurs non disponibles (marchés de prêt, frais/latence des routes, soldes hors chaîne) restent vides ou « non disponible » : aucune clé, aucune signature, aucune transaction. Le référentiel de tokens et les données analytiques proviennent d'APIs publiques.
 - Intégration Supabase facultative : URL + clé anon saisis dans la page, tables `wax_projects`, `wax_tokens`, `wax_oracle_snapshots`, etc. (`waxp-toolkit/sql/supabase_schema.sql`). Aucune `service_role` dans le navigateur. Le bouton d'onglet « Intégration Claude + Supabase » a été retiré volontairement ; le contenu reste dans la page pour génération du SQL et du prompt Claude.
-- CSP : aucun script en ligne dans cette page, seulement `js/wax-tokens.js` et `js/waxp-toolkit.js` servis depuis le même site (`script-src 'self'`). Les `style=` inline sont autorisés par la CSP du site (`style-src 'self' 'unsafe-inline'`).
-- Les `innerHTML` de cette page ne reçoivent que des données figées dans le dépôt (projets, tokens Alcor) ou des valeurs simulées ; aucune réponse Supabase n'est injectée en HTML. À revoir si une API externe est ajoutée un jour.
+- CSP : aucun script en ligne dans cette page, seulement `js/wax-tokens.js`, `js/waxp-data.js` et `js/waxp-toolkit.js` servis depuis le même site (`script-src 'self'`). Les `style=` inline sont autorisés par la CSP du site (`style-src 'self' 'unsafe-inline'`).
+- Les `innerHTML` de cette page ne reçoivent que des données figées dans le dépôt (projets, tokens Alcor), des données échappées issues de sources publiques, ou des valeurs vides pour les sources absentes ; aucune réponse Supabase n'est injectée en HTML.
 
 ## Exchange multi-projets WAX
 
@@ -114,7 +139,7 @@ Corrigé :
 À faire de ton côté (non vérifiable ici) :
 - Vérifier les contrats de `projects.json` (voir plus haut).
 - Définir `supabase secrets set ALLOWED_ORIGIN=https://waxtools.vercel.app` : sans cela, `ticks` et `swaps` répondent à toutes les origines (`*`).
-- `ticks` n'a pas de limite de requêtes par IP en lecture (contrairement à `swaps`) : envisager une limite ou un en-tête `Cache-Control` sur les GET, puis `supabase functions deploy ticks`.
+- `ticks` : limites de lecture et `Cache-Control` ajoutées lors de l'audit du 18/12/2026 (voir section dédiée).
 - Le bundle wallet fige les versions mais pas leur sécurité : à reconstruire quand WharfKit publie un correctif.
 - `connect-src` autorise tout `https:` et `wss:` (les nœuds RPC et les wallets en ont besoin) : la CSP bloque l'exécution de scripts non prévus, pas les requêtes sortantes.
 - Fiat swap : les contrats de swap Alcor ne sont confirmés que pour WAX (`swap.alcor`) ; sur EOS, Telos et XPR, le garde-fou contrôle l'émetteur mais pas la destination.

@@ -95,7 +95,7 @@ create table if not exists public.wax_security_scans (
   created_at timestamptz default now()
 );
 
--- RLS (démo). Pour production, restreindre par utilisateur (auth.uid()).
+-- RLS basique (lecture/écriture anon). Pour la production, restreindre par utilisateur (auth.uid()).
 alter table public.wax_projects enable row level security;
 alter table public.wax_tokens enable row level security;
 alter table public.wax_oracle_snapshots enable row level security;
@@ -105,7 +105,7 @@ alter table public.wax_analytics_snapshots enable row level security;
 alter table public.wax_bridge_transfers enable row level security;
 alter table public.wax_security_scans enable row level security;
 
--- Policies demo (lecture/écriture publique via anon) : A RESTREINDRE EN PROD
+-- Policies à restreindre en production (lecture/écriture publique via anon par défaut)
 create policy "anon_read_projects" on public.wax_projects for select using (true);
 create policy "anon_insert_projects" on public.wax_projects for insert with check (true);
 create policy "anon_read_tokens" on public.wax_tokens for select using (true);
@@ -146,14 +146,14 @@ insert into public.wax_projects (id,name,category,type,token,tokens,account,webs
 ('defibox','Defibox','DeFi','DEX / Liquidity','BOX',array['BOX'],'defibox','https://wax.defibox.io','Actif',array['Oracle','Analytics','Lending']),
 ('waxonedge','WaxOnEdge','DeFi','DEX aggregator','WAXP',array['WAXP'],'waxonedge','https://waxonedge.app','Actif',array['Oracle','Analytics','Bridge']),
 ('wax-fun','WAX.FUN','DeFi','DeFi / Gaming','WAXP',array['WAXP','KING'],'wax.fun','https://wax.fun','Actif',array['Oracle','Analytics','Dev & Sécurité']),
-('music-mogul','Music Mogul','GameFi','Jeu / Simulation musicale','MUSIC',array['MUSIC'],'musicmogul','https://musicmogul.io','Actif',array['Analytics','Indexeur']),
+('music-mogul','Music Mogul','GameFi','Jeu musical','MUSIC',array['MUSIC'],'musicmogul','https://musicmogul.io','Actif',array['Analytics','Indexeur']),
 ('pantheon','Pantheon','GameFi','Jeu de cartes / Bluff','PANTHEON',array['PANTHEON'],'pantheon','https://pantheon.gg','Actif',array['Analytics','Oracle','Indexeur']),
 ('nft-battle-miners','NFT Battle Miners','GameFi','Jeu minier / Stratégie','NBMC',array['NBMC'],'nftbattleminers','https://nftbattleminers.com','Actif',array['Analytics','Indexeur','Oracle']),
 ('acryptia','Acryptia','GameFi','Jeu de cartes / Donjon','TACO',array['TACO'],'acryptia','https://acryptia.com','Actif',array['Analytics','Indexeur']),
 ('atomicads','AtomicAds','Marketing','Réseau publicitaire NFT/Web3','WAXP',array['WAXP'],'atomicads','https://atomicads.io','Actif',array['Analytics','Dev & Sécurité']),
 ('bountyblok','bountyblok','Outils','Campagnes / Giveaways / NFT tools','WAXP',array['WAXP'],'bountyblok','https://www.bountyblok.io','Actif',array['Dev & Sécurité','Analytics','Indexeur']),
 ('brigade','Brigade','GameFi','Jeu idle / Management','TACO',array['TACO'],'brigade','https://brigade.gg','Actif',array['Analytics','Indexeur']),
-('chick-and-rich','Chick And Rich','GameFi','Jeu farming / Simulation','CHICK',array['CHICK','CRG','CRF','CRW'],'chickandrich','https://www.chickandrich.com','Actif',array['Analytics','Indexeur']),
+('chick-and-rich','Chick And Rich','GameFi','Jeu farming','CHICK',array['CHICK','CRG','CRF','CRW'],'chickandrich','https://www.chickandrich.com','Actif',array['Analytics','Indexeur']),
 ('combz','Combz','GameFi','Jeu idle / Gestion spatiale','COMBZ',array['COMBZ'],'combz','https://combz.io','Actif',array['Analytics','Indexeur']),
 ('consumerbreak','ConsumerBreak','NFT','Art / Cartes / Expériences','WAXP',array['WAXP'],'consumerbreak','https://consumerbreak.com','Actif',array['Indexeur','Analytics']),
 ('cryptomonkeys','cryptomonKeys','NFT','Collection communautaire','WAXP',array['WAXP'],'cryptomonkeys','https://cryptomonkeys.io','Actif',array['Indexeur','Analytics']),
@@ -163,7 +163,7 @@ insert into public.wax_projects (id,name,category,type,token,tokens,account,webs
 ('outlaw-troopers','Outlaw Troopers','GameFi','Jeu stratégie / RPG','TROOPER',array['TROOPER','OLT'],'outlawtroopers','https://outlawtroopers.io','Actif',array['Analytics','Indexeur','Oracle']),
 ('outlaw-troopers-drone-racing','Outlaw Troopers x Alien Worlds Drone Racing','GameFi','Jeu course / NFT','TLM',array['TLM'],'outlawtroopers','https://outlawtroopers.io','Actif',array['Analytics','Indexeur']),
 ('planetary-defense','Planetary Defense','GameFi','Jeu stratégie / Combat','TLM',array['TLM'],'planetarydefense','https://beta.planetarydefense.io','Actif',array['Analytics','Indexeur']),
-('prospectors','Prospectors','GameFi','Jeu économie / Simulation','PGL',array['PGL','PSS'],'prospectors','https://prospectors.io','Actif',array['Analytics','Oracle','Indexeur']),
+('prospectors','Prospectors','GameFi','Jeu économie','PGL',array['PGL','PSS'],'prospectors','https://prospectors.io','Actif',array['Analytics','Oracle','Indexeur']),
 ('realm-of-aetherion','Realm of Aetherion','GameFi','RPG / Fantasy','AETHERION',array['AETHERION'],'aetherion','https://realmofaetherion.io','Actif',array['Analytics','Indexeur']),
 ('rustveil','Rustveil','GameFi','RPG / Mining / Crafting','WAXP',array['WAXP'],'rustveil','https://rustveil.io','Actif',array['Analytics','Indexeur']),
 ('the-captains-helm','The Captain''s Helm','GameFi','Jeu pirates / Stratégie','WAXP',array['WAXP','RUM'],'captainshelm','https://captainshelm.io','Actif',array['Analytics','Indexeur']),

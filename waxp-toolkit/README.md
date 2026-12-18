@@ -1,13 +1,25 @@
 # WAXP Toolkit
 
-Prototype local / prêt à intégrer pour visualiser et combler les outils manquants sur WAX (WAXP) : Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité.
+Outil de lecture seule pour visualiser et compléter les briques manquantes sur WAX (WAXP) : Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité.
 
 La page permet aussi de :
-- rechercher et sélectionner parmi **791 projets/émetteurs WAX** (76 projets connus + émetteurs de tokens) ;
+- rechercher et sélectionner parmi **791 projets/émetteurs WAX** (projets connus + émetteurs de tokens) ;
 - explorer les **2 286 tokens WAX** du référentiel Alcor, avec filtres (vérifiés, non vérifiés, scam, avec prix) ;
 - rattacher **plusieurs tokens à un même projet** et choisir le token actif qui contextualise tous les modules ;
-- brancher Supabase (URL + anon key) et sauvegarder les snapshots/positions/requêtes ;
+- brancher Supabase (URL + anon key) et sauvegarder les instantanés, requêtes, scénarios de calcul et scans ;
 - générer un prompt Claude prêt à l'emploi et copier le contexte projet.
+
+## Sources publiques utilisées
+
+Les modules lisent des API publiques ; aucune valeur n'est inventée :
+
+- **Alcor** : liste des tokens et prix (`https://api.alcor.exchange/v2/tokens?chain=wax`) ;
+- **CoinGecko** : prix et variation 24 h du token WAX ;
+- **Hyperion (EOSphere)** : actions et transferts récents ;
+- **AtomicAssets** : assets NFT détenus par un compte ;
+- **RPC WAX** : vérification d'un compte (`get_account`).
+
+Si une source ne répond pas, l'UI affiche « — » ou « non disponible » au lieu d'une valeur inventée. Aucune transaction blockchain n'est envoyée.
 
 ## Arborescence
 
@@ -20,9 +32,10 @@ waxp-toolkit/
 │   └── waxp-toolkit.css             # Styles de l'application
 ├── js/
 │   ├── wax-tokens.js                # Référentiel tokens chargé avant l'app
+│   ├── waxp-data.js                 # Couche de données publiques (Alcor, Hyperion, AtomicAssets, RPC)
 │   └── waxp-toolkit.js              # Logique applicative (onglets, projets, intégrations)
 └── sql/
-    └── supabase_schema.sql          # Schéma Supabase (tables, RLS démo, seeds projets + tokens)
+    └── supabase_schema.sql          # Schéma Supabase (tables, policies à restreindre, seeds projets + tokens)
 ```
 
 ## Démarrage
@@ -45,16 +58,16 @@ Puis ouvrez `http://localhost:8000`.
 3. Récupérez :
    - `Project URL`
    - `anon public key`
-4. Dans l'application, ouvrez l'onglet **Intégration Claude + Supabase**.
+4. Dans l'application, ouvrez la section **Intégration Claude + Supabase**.
 5. Renseignez URL + clé anon, enregistrez, puis cliquez sur **Tester connexion**.
 6. Utilisez les boutons **Sauver...** dans les modules.
 
-> Ne mettez jamais la clé `service_role` dans le navigateur. Les policies SQL livrées sont en mode démo (anon read/write) et doivent être restreintes en production.
+> Ne mettez jamais la clé `service_role` dans le navigateur. Les policies SQL livrées sont minimales et doivent être restreintes en production.
 
 ## Intégration Claude (résumé)
 
 1. Sélectionnez un projet WAX dans la barre de recherche.
-2. Onglet **Intégration Claude + Supabase** → bouton **Générer le prompt** puis **Copier le prompt**.
+2. Section **Intégration Claude + Supabase** → bouton **Générer le prompt** puis **Copier le prompt**.
 3. Collez dans Claude (ou Claude Desktop avec connecteur MCP Supabase) pour :
    - analyser le projet ;
    - proposer l'architecture Oracle/Indexeur/DeFi/Analytics ;
@@ -62,18 +75,17 @@ Puis ouvrez `http://localhost:8000`.
 
 ## Fonctionnalités
 
-- 9 onglets (8 modules + intégration Claude/Supabase) avec navigation.
+- 8 onglets (Vue d'ensemble, Tokens WAX, Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité) plus la section Intégration.
 - Recherche/filtrage de 791 projets/émetteurs WAX et synchronisation du contexte.
 - Onglet **Tokens WAX** : 2 286 tokens, recherche par symbole/contrat/projet, filtres, bouton **Utiliser** pour charger un token dans tous les modules.
 - Sélecteur de token actif quand un projet possède plusieurs tokens (ex. Taco Swap, Alcor, WaxDAO).
-- Données simulées mais structurées pour brancher de vraies API.
-- Oracle : feeds adaptés au token, refresh manuel/auto, snapshot Supabase.
-- Indexeur : requêtes contextualisées (transferts, NFT, comptes, swaps), sauvegarde.
-- Lending : marchés, simulateur supply/borrow, health factor, sauvegarde.
-- Analytics : KPI, graphiques, top entités, flux d'alertes, sauvegarde.
-- Bridge : simulation cross-chain, état des routes, sauvegarde.
-- Dev & sécurité : checklist, score, console diagnostic, sauvegarde.
+- Oracle : prix Alcor, variation 24 h WAX via CoinGecko, refresh manuel/auto, snapshot Supabase.
+- Indexeur : requêtes contextualisées (transferts, assets NFT, comptes actifs) avec Hyperion/AtomicAssets, sauvegarde.
+- Lending : marchés non publiés laissés vides, calculateur basé sur un prix Alcor réel, scénario sauvegardé.
+- Analytics : compteurs et volumes calculés à partir d'une échantillon réelle d'actions Hyperion et d'assets AtomicAssets.
+- Bridge : vérification de destination sur WAX via RPC; frais et délais non affichés sauf publication.
+- Dev & sécurité : checklist non pré-cochée, score d'auto-évaluation, vérification du compte via RPC, sauvegarde.
 
 ## Avertissement
 
-Toutes les valeurs affichées sont simulées. Aucune transaction blockchain réelle n'est envoyée. L'outil sert à cadrer le produit/technique et à préparer l'intégration avec Supabase et Claude.
+Aucune transaction blockchain réelle n'est envoyée. Les données proviennent des sources publiques citées ci-dessus ; les informations indisponibles ne sont jamais remplacées par une valeur inventée.

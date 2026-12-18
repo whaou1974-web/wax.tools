@@ -30,7 +30,9 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
-  {at: "2026-12-18 11:35", text: "Nouvel outil WAXP Toolkit : 791 projets WAX, 2 286 tokens et 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité), avec recherche de projet et token actif. Données de démonstration simulées, aucune transaction signée."},
+  {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},
+  {at: "2026-12-18 16:29", text: "Sécurité : les crawlers d'intelligence artificielle et les bots automatisés sont désormais bloqués ou défiés à l'entrée du site."},
+  {at: "2026-12-18 11:35", text: "Nouvel outil WAXP Toolkit : 791 projets WAX, 2 286 tokens et 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité), avec recherche de projet et token actif. Données lues depuis Alcor, avec des sources publiques Hyperion, AtomicAssets et RPC pour les modules associés."},
   {at: "2026-12-18 10:50", text: "Exchange multi-projets WAX : contrats de plusieurs tokens corrigés (DOV, NOVO, SHELL, STAR, GCOIN, MSOURCE, APH, AETHER, DMT) pour afficher les bons prix."},
   {at: "2026-12-17 22:30", text: "Multi swap devient Fiat swap : nouvelle page d'échange avec montants en dollars ou en euros, réseaux EVM (MetaMask) et Antelope WAX, EOS, Telos, XPR (Anchor). Échanges sur un même réseau, pas de passage d'un réseau à l'autre."},
   {at: "2026-12-17 22:30", text: "Sécurité : les bibliothèques des portefeuilles sont maintenant incluses dans le site (plus de code chargé depuis un service externe) et une politique de sécurité des scripts est active."},

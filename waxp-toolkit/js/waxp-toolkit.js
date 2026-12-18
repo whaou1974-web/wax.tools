@@ -24,14 +24,14 @@
       {id:"defibox",name:"Defibox",category:"DeFi",type:"DEX / Liquidity",token:"BOX",account:"defibox",website:"https://wax.defibox.io",status:"Actif",needs:["Oracle","Analytics","Lending"]},
       {id:"waxonedge",name:"WaxOnEdge",category:"DeFi",type:"DEX aggregator",token:"WAXP",account:"waxonedge",website:"https://waxonedge.app",status:"Actif",needs:["Oracle","Analytics","Bridge"]},
       {id:"wax-fun",name:"WAX.FUN",category:"DeFi",type:"DeFi / Gaming",token:"WAXP",account:"wax.fun",website:"https://wax.fun",status:"Actif",needs:["Oracle","Analytics","Dev & Sécurité"]},
-      {id:"music-mogul",name:"Music Mogul",category:"GameFi",type:"Jeu / Simulation musicale",token:"MUSIC",account:"musicmogul",website:"https://musicmogul.io",status:"Actif",needs:["Analytics","Indexeur"]},
+      {id:"music-mogul",name:"Music Mogul",category:"GameFi",type:"Jeu musical",token:"MUSIC",account:"musicmogul",website:"https://musicmogul.io",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"pantheon",name:"Pantheon",category:"GameFi",type:"Jeu de cartes / Bluff",token:"PANTHEON",account:"pantheon",website:"https://pantheon.gg",status:"Actif",needs:["Analytics","Oracle","Indexeur"]},
       {id:"nft-battle-miners",name:"NFT Battle Miners",category:"GameFi",type:"Jeu minier / Stratégie",token:"NBMC",account:"nftbattleminers",website:"https://nftbattleminers.com",status:"Actif",needs:["Analytics","Indexeur","Oracle"]},
       {id:"acryptia",name:"Acryptia",category:"GameFi",type:"Jeu de cartes / Donjon",token:"TACO",account:"acryptia",website:"https://acryptia.com",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"atomicads",name:"AtomicAds",category:"Marketing",type:"Réseau publicitaire NFT/Web3",token:"WAXP",account:"atomicads",website:"https://atomicads.io",status:"Actif",needs:["Analytics","Dev & Sécurité"]},
       {id:"bountyblok",name:"bountyblok",category:"Outils",type:"Campagnes / Giveaways / NFT tools",token:"WAXP",account:"bountyblok",website:"https://www.bountyblok.io",status:"Actif",needs:["Dev & Sécurité","Analytics","Indexeur"]},
       {id:"brigade",name:"Brigade",category:"GameFi",type:"Jeu idle / Management",token:"TACO",account:"brigade",website:"https://brigade.gg",status:"Actif",needs:["Analytics","Indexeur"]},
-      {id:"chick-and-rich",name:"Chick And Rich",category:"GameFi",type:"Jeu farming / Simulation",token:"CHICK",account:"chickandrich",website:"https://www.chickandrich.com",status:"Actif",needs:["Analytics","Indexeur"]},
+      {id:"chick-and-rich",name:"Chick And Rich",category:"GameFi",type:"Jeu farming",token:"CHICK",account:"chickandrich",website:"https://www.chickandrich.com",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"combz",name:"Combz",category:"GameFi",type:"Jeu idle / Gestion spatiale",token:"COMBZ",account:"combz",website:"https://combz.io",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"consumerbreak",name:"ConsumerBreak",category:"NFT",type:"Art / Cartes / Expériences",token:"WAXP",account:"consumerbreak",website:"https://consumerbreak.com",status:"Actif",needs:["Indexeur","Analytics"]},
       {id:"cryptomonkeys",name:"cryptomonKeys",category:"NFT",type:"Collection communautaire",token:"WAXP",account:"cryptomonkeys",website:"https://cryptomonkeys.io",status:"Actif",needs:["Indexeur","Analytics"]},
@@ -41,7 +41,7 @@
       {id:"outlaw-troopers",name:"Outlaw Troopers",category:"GameFi",type:"Jeu stratégie / RPG",token:"TROOPER",account:"outlawtroopers",website:"https://outlawtroopers.io",status:"Actif",needs:["Analytics","Indexeur","Oracle"]},
       {id:"outlaw-troopers-drone-racing",name:"Outlaw Troopers x Alien Worlds Drone Racing",category:"GameFi",type:"Jeu course / NFT",token:"TLM",account:"outlawtroopers",website:"https://outlawtroopers.io",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"planetary-defense",name:"Planetary Defense",category:"GameFi",type:"Jeu stratégie / Combat",token:"TLM",account:"planetarydefense",website:"https://beta.planetarydefense.io",status:"Actif",needs:["Analytics","Indexeur"]},
-      {id:"prospectors",name:"Prospectors",category:"GameFi",type:"Jeu économie / Simulation",token:"PGL",account:"prospectors",website:"https://prospectors.io",status:"Actif",needs:["Analytics","Oracle","Indexeur"]},
+      {id:"prospectors",name:"Prospectors",category:"GameFi",type:"Jeu économie",token:"PGL",account:"prospectors",website:"https://prospectors.io",status:"Actif",needs:["Analytics","Oracle","Indexeur"]},
       {id:"realm-of-aetherion",name:"Realm of Aetherion",category:"GameFi",type:"RPG / Fantasy",token:"AETHERION",account:"aetherion",website:"https://realmofaetherion.io",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"rustveil",name:"Rustveil",category:"GameFi",type:"RPG / Mining / Crafting",token:"WAXP",account:"rustveil",website:"https://rustveil.io",status:"Actif",needs:["Analytics","Indexeur"]},
       {id:"the-captains-helm",name:"The Captain's Helm",category:"GameFi",type:"Jeu pirates / Stratégie",token:"WAXP",account:"captainshelm",website:"https://captainshelm.io",status:"Actif",needs:["Analytics","Indexeur"]},
@@ -185,7 +185,17 @@
     // UTIL
     // =========================
     const $ = (id) => document.getElementById(id);
+    const LIVE = window.WAXP_LIVE || {};
     function nowTime() { return new Date().toLocaleTimeString('fr-FR'); }
+    function esc(v) {
+      return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+      })[c]);
+    }
+    function shortTime(iso) {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('fr-FR');
+    }
     function logIntegration(msg) {
       const el = $('integrationLog');
       const line = `[${nowTime()}] ${msg}`;
@@ -211,7 +221,7 @@
       return normalizeToken(t).toUpperCase();
     }
     function projectName() { return selectedProject?.name || 'WAX (générique)'; }
-    function projectAccount() { return selectedProject?.account || 'wax ecosystem'; }
+    function projectAccount() { return selectedProject?.account || 'eosio.token'; }
     function selectedProjectTokens() { return projectTokens(selectedProject); }
     function renderTokenPicker() {
       const picker = $('tokenPicker');
@@ -360,160 +370,241 @@
     // =========================
     let oracleData = [];
     let oracleAuto = null;
+    let oracleLoading = false;
+    let oracleFetchedAt = null;
     function fmtPrice(p) {
+      if (!Number.isFinite(p) || p <= 0) return '—';
       if (p >= 1000) return '$' + p.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
       if (p >= 1) return '$' + p.toFixed(4);
       if (p >= 0.001) return '$' + p.toFixed(6);
       return '$' + p.toFixed(8);
     }
-    function refreshOracleForProject() {
+    function fmtChange(c) {
+      if (!Number.isFinite(c)) return '—';
+      return (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
+    }
+    function livePrice(...symbols) {
+      for (const s of symbols) {
+        const p = LIVE.tokenPrice ? LIVE.tokenPrice(s) : null;
+        if (Number.isFinite(p) && p > 0) return p;
+      }
+      return null;
+    }
+    async function refreshOracleForProject() {
       const t = projectToken();
-      const p = priceForToken(t);
+      try { if (LIVE.loadTokens) await LIVE.loadTokens(); } catch (e) {}
+      let waxPrice = livePrice('WAXP');
+      let waxChange = null;
+      try {
+        const q = LIVE.loadWaxQuote ? await LIVE.loadWaxQuote(true) : null;
+        if (q) {
+          if (Number.isFinite(q.usd)) waxPrice = q.usd;
+          if (Number.isFinite(q.usd_24h_change)) waxChange = q.usd_24h_change;
+        }
+      } catch (e) {}
+      const tokenPriceVal = t === 'WAXP' ? waxPrice : livePrice(t);
+      const ts = nowTime();
+      oracleFetchedAt = ts;
       oracleData = [
-        { pair: `${t} / USD`, price: p, change: 1.2, sources: 5, confidence: 99.1 },
-        { pair: `${t} / WAXP`, price: t === 'WAXP' ? 1 : p / 0.0524, change: 0.4, sources: 5, confidence: 98.8 },
-        { pair: `WAXP / USD`, price: 0.0524, change: 2.15, sources: 5, confidence: 99.2 },
-        { pair: `ETH / USD`, price: 3215.42, change: 1.84, sources: 7, confidence: 99.6 },
-        { pair: `USDT / USD`, price: 1.0001, change: 0.01, sources: 7, confidence: 99.9 },
-        { pair: `BTC / USD`, price: 68420.10, change: 0.73, sources: 7, confidence: 99.7 }
+        { pair: `${t} / USD`, price: tokenPriceVal, change: t === 'WAXP' ? waxChange : null, source: 'Alcor', updated: ts },
+        { pair: `${t} / WAXP`, price: (tokenPriceVal && waxPrice) ? tokenPriceVal / waxPrice : null, change: null, source: 'Prix Alcor (ratio)', updated: ts },
+        { pair: `WAXP / USD`, price: waxPrice, change: waxChange, source: 'CoinGecko / Alcor', updated: ts },
+        { pair: `ETH / USD`, price: livePrice('ETH', 'WAXETH', 'WAXWETH'), change: null, source: 'Alcor (wrap.alcor)', updated: ts },
+        { pair: `USDT / USD`, price: livePrice('USDT'), change: null, source: 'Alcor (wrap.alcor)', updated: ts },
+        { pair: `BTC / USD`, price: livePrice('BTC', 'WBTC', 'WAXWBTC'), change: null, source: 'Alcor (wrap.alcor)', updated: ts }
       ];
-      // unique by pair
       const seen = new Set();
       oracleData = oracleData.filter(f => { if (seen.has(f.pair)) return false; seen.add(f.pair); return true; });
-      $('oracleFeeds').textContent = oracleData.length;
       renderOracle();
+      const avail = oracleData.filter(f => Number.isFinite(f.price) && f.price > 0).length;
+      setStatus('oracleStatus', `Prix Alcor/CoinGecko chargés pour ${projectName()} : ${avail}/${oracleData.length} paires disponibles (sources publiques uniquement).`, avail > 0);
     }
     function renderOracle() {
       $('oracleTable').innerHTML = oracleData.map(f => {
-        const changeClass = f.change >= 0 ? 'up' : 'down';
-        const sign = f.change >= 0 ? '+' : '';
-        const confPill = f.confidence > 99 ? 'green' : (f.confidence > 98 ? 'orange' : 'red');
-        const status = f.confidence > 98 ? '<span class="pill green">Actif</span>' : '<span class="pill orange">À surveiller</span>';
+        const ok = Number.isFinite(f.price) && f.price > 0;
+        const changeClass = Number.isFinite(f.change) ? (f.change >= 0 ? 'up' : 'down') : '';
         return `<tr>
-          <td><strong>${f.pair}</strong></td>
+          <td><strong>${esc(f.pair)}</strong></td>
           <td>${fmtPrice(f.price)}</td>
-          <td class="${changeClass}">${sign}${f.change.toFixed(2)}%</td>
-          <td>${f.sources} nœuds</td>
-          <td><span class="pill ${confPill}">${f.confidence.toFixed(1)}%</span></td>
-          <td>${status}</td>
+          <td class="${changeClass}">${fmtChange(f.change)}</td>
+          <td>${esc(f.source || '—')}</td>
+          <td>${esc(f.updated || oracleFetchedAt || '—')}</td>
+          <td>${ok ? '<span class="pill green">Disponible</span>' : '<span class="pill gray">Indisponible</span>'}</td>
         </tr>`;
       }).join('');
-      $('oracleUpdated').textContent = nowTime();
-      $('oracleDev').textContent = (Math.random() * 0.6 + 0.15).toFixed(2) + '%';
+      const avail = oracleData.filter(f => Number.isFinite(f.price) && f.price > 0).length;
+      $('oracleFeeds').textContent = avail + '/' + oracleData.length;
+      $('oracleUpdated').textContent = oracleFetchedAt || '—';
+      const changes = oracleData.map(f => f.change).filter(Number.isFinite);
+      $('oracleDev').textContent = changes.length ? fmtChange(changes.reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a)) : '—';
     }
-    function refreshOracle() {
-      oracleData.forEach(f => {
-        const drift = (Math.random() - 0.5) * 0.012;
-        f.price = Math.max(0.00000001, f.price * (1 + drift));
-        f.change = Math.max(-9, Math.min(9, f.change + (Math.random() - 0.5) * 0.8));
-        f.confidence = Math.max(96.5, Math.min(99.98, f.confidence + (Math.random() - 0.5) * 0.4));
-      });
-      renderOracle();
-      setStatus('oracleStatus', `Mise à jour réussie à ${nowTime()} pour ${projectName()}. Prix agrégés (simulation).`, true);
+    async function refreshOracle() {
+      if (oracleLoading) return;
+      oracleLoading = true;
+      setStatus('oracleStatus', 'Chargement des prix Alcor / CoinGecko…');
+      try {
+        await refreshOracleForProject();
+        const avail = oracleData.filter(f => Number.isFinite(f.price) && f.price > 0).length;
+        setStatus('oracleStatus', `Prix chargés à ${nowTime()} pour ${projectName()} : ${avail}/${oracleData.length} paires disponibles (Alcor / CoinGecko).`, avail > 0);
+      } catch (e) {
+        setStatus('oracleStatus', `Échec du chargement des prix : ${e.message}.`, false);
+      } finally {
+        oracleLoading = false;
+      }
     }
     $('refreshOracle').addEventListener('click', refreshOracle);
     $('toggleOracleAuto').addEventListener('click', (e) => {
-      if (oracleAuto) { clearInterval(oracleAuto); oracleAuto = null; e.target.textContent='Auto: OFF'; setStatus('oracleStatus','Auto-refresh désactivé.'); }
-      else { refreshOracle(); oracleAuto = setInterval(refreshOracle, 5000); e.target.textContent='Auto: ON'; }
+      if (oracleAuto) { clearInterval(oracleAuto); oracleAuto = null; e.target.textContent='Auto: OFF'; setStatus('oracleStatus','Actualisation automatique désactivée.'); }
+      else { refreshOracle(); oracleAuto = setInterval(refreshOracle, 30000); e.target.textContent='Auto: ON'; }
     });
     $('saveOracleSupabase').addEventListener('click', async () => {
-      const payload = oracleData.map(f => ({ project_id: selectedProject?.id || 'wax-generic', pair: f.pair, price: f.price, change_24h: f.change, confidence: f.confidence, sources: f.sources, captured_at: new Date().toISOString() }));
+      const payload = oracleData.map(f => ({ project_id: selectedProject?.id || 'wax-generic', pair: f.pair, price: Number.isFinite(f.price) ? f.price : null, change_24h: Number.isFinite(f.change) ? f.change : null, confidence: null, sources: (Number.isFinite(f.price) && f.price > 0) ? 1 : 0, captured_at: new Date().toISOString() }));
       await supabaseInsert('oracle_snapshots', payload, 'oracleStatus', 'Snapshot oracle sauvegardé dans Supabase.');
     });
 
     // =========================
     // INDEXER
     // =========================
-    function getQueriesForProject() {
-      const name = projectName();
-      const token = projectToken();
+    const lastIndexer = { rows: [], head: [], source: '—' };
+    function isWaxAccount(name) { return /^[a-z1-5.]{1,12}$/.test(String(name || '')); }
+    function tokenRawSymbol() {
+      const t = projectToken();
+      const found = LIVE.findToken ? LIVE.findToken(t) : null;
+      if (found && found.contract) return { sym: t, raw: found.raw_symbol || found.symbol || (t === 'WAXP' ? 'WAX' : t), contract: found.contract };
+      return { sym: t, raw: t === 'WAXP' ? 'WAX' : t, contract: null };
+    }
+    function queryEndpointFor(key) {
       const acct = projectAccount();
-      return {
-        transfers: {
-          query: `query Transfers {\n  transfers(project: "${name}", token: "${token}", limit: 5, order: "desc") {\n    from\n    to\n    amount\n    memo\n    tx\n    time\n  }\n}`,
-          head: ['De','Vers','Montant','Memo','Tx'],
-          rows: [
-            [`${acct}`, 'user1.wam', `120.0000 ${token}`, 'reward', 'a3f...91c'],
-            ['user2.wam', `${acct}`, `45.2500 ${token}`, 'payment', 'b19...2aa'],
-            ['whale.wam', 'swap.alcor', `9,500.0000 ${token}`, 'swap', 'c77...d10'],
-            [`${acct}`, 'user3.wam', `12.0000 ${token}`, 'drop', 'd02...ff1'],
-            ['dao.wax', `${acct}`, `800.0000 ${token}`, 'treasury', 'e88...0b2'],
-            ['user4.wam', `${acct}`, `60.0000 ${token}`, 'buy', 'f10...333'],
-            [`${acct}`, 'user5.wam', `5.5000 ${token}`, 'claim', 'aa1...bb2'],
-            ['market.wax', 'user6.wam', `210.0000 ${token}`, 'sale', 'cc3...dd4'],
-            ['user7.wam', 'user8.wam', `33.3000 ${token}`, 'tip', 'ee5...ff6'],
-            [`${acct}`, 'staking.wax', `1,000.0000 ${token}`, 'stake', '129...abc']
-          ]
-        },
-        nfts: {
-          query: `query ProjectNFTs {\n  assets(project: "${name}", related_account: "${acct}", limit: 5) {\n    collection\n    asset_id\n    owner\n    template\n    time\n  }\n}`,
-          head: ['Collection','Asset ID','Owner','Template','Heure'],
-          rows: [
-            [`${acct}.col`, '1099553210', 'player1.wam', 'Item #12', '10:24:11'],
-            [`${acct}.col`, '1099558842', 'player2.wam', 'Pack Bronze', '10:23:58'],
-            ['waxartcards1', '1099560021', 'collector.wam', 'Rare Card', '10:22:40'],
-            [`${acct}.col`, '1099561100', 'newuser.wam', 'Starter', '10:21:05'],
-            ['gameitemsx', '1099562207', 'player3.wam', 'Sword L2', '10:19:47'],
-            [`${acct}.col`, '1099562208', 'player4.wam', 'Skin #2', '10:18:47'],
-            ['atomhubnfts', '1099562210', 'user9.wam', 'Badge', '10:17:47'],
-            [`${acct}.col`, '1099562222', 'player5.wam', 'Tool #7', '10:16:47'],
-            ['drops.wax', '1099562223', 'user10.wam', 'Pass', '10:15:47'],
-            [`${acct}.col`, '1099562224', 'player6.wam', 'Chest', '10:14:47']
-          ]
-        },
-        accounts: {
-          query: `query ActiveAccounts {\n  accounts(project: "${name}", window: "24h", limit: 5) {\n    account\n    actions\n    volume_token\n    last_active\n  }\n}`,
-          head: ['Compte','Actions (24h)',`Volume ${token}`,'Dernière activité'],
-          rows: [
-            [acct, '152,340', `1,250,000 ${token}`, 'il y a 1 min'],
-            ['swap.alcor', '61,100', `980,000 ${token}`, 'il y a 1 min'],
-            ['market.wax', '44,905', `320,000 ${token}`, 'il y a 4 min'],
-            ['user1.wam', '3,420', `12,400 ${token}`, 'il y a 6 min'],
-            ['whale.wam', '1,204', `250,000 ${token}`, 'il y a 9 min'],
-            ['user2.wam', '980', `4,100 ${token}`, 'il y a 12 min'],
-            ['user3.wam', '760', `2,900 ${token}`, 'il y a 14 min'],
-            ['bot.wam', '640', `8,800 ${token}`, 'il y a 18 min'],
-            ['dao.wax', '402', `90,000 ${token}`, 'il y a 25 min'],
-            ['newuser.wam', '120', `300 ${token}`, 'il y a 40 min']
-          ]
-        },
-        swaps: {
-          query: `query Swaps {\n  swaps(project: "${name}", token: "${token}", limit: 5) {\n    trader\n    pair\n    amount_in\n    amount_out\n    dex\n    time\n  }\n}`,
-          head: ['Trader','Paire','Entrée','Sortie','DEX','Heure'],
-          rows: [
-            ['trader1.wam', `${token}/USDT`, `1,000 ${token}`, '52.1 USDT', 'Alcor', '10:25:02'],
-            ['trader2.wam', `USDT/${token}`, '200 USDT', `3,812 ${token}`, 'Taco', '10:24:33'],
-            ['bot.wam', `${token}/WAXP`, `5,500 ${token}`, `5,100 WAXP`, 'Alcor', '10:24:10'],
-            ['alice.wam', `${token}/USDT`, `300 ${token}`, '15.4 USDT', 'Taco', '10:22:51'],
-            ['whale.wam', `${token}/USDT`, `20,000 ${token}`, '1,038 USDT', 'Alcor', '10:21:14'],
-            ['user9.wam', `${token}/WAXP`, `800 ${token}`, `740 WAXP`, 'Alcor', '10:20:14'],
-            ['user8.wam', `WAXP/${token}`, `600 WAXP`, `650 ${token}`, 'Taco', '10:19:14'],
-            ['mm.wam', `${token}/USDT`, `2,200 ${token}`, '114 USDT', 'Alcor', '10:18:14'],
-            ['user7.wam', `${token}/USDT`, `90 ${token}`, '4.6 USDT', 'Taco', '10:17:14'],
-            ['user6.wam', `USDT/${token}`, '50 USDT', `960 ${token}`, 'Alcor', '10:16:14']
-          ]
-        }
-      };
+      const limit = parseInt(($('queryLimit') && $('queryLimit').value) || '10', 10) || 10;
+      const H = (LIVE.ENDPOINTS && LIVE.ENDPOINTS.hyperion) || 'https://wax.eosphere.io/v2/history';
+      const A = (LIVE.ENDPOINTS && LIVE.ENDPOINTS.atomic) || 'https://wax.api.atomicassets.io/atomicassets/v1';
+      if (key === 'nfts') return `GET ${A}/assets?owner=${encodeURIComponent(acct)}&limit=${limit}&sort=desc`;
+      const lim = key === 'accounts' ? Math.max(limit * 5, 50) : Math.max(limit * 3, 20);
+      return `GET ${H}/get_actions?account=${encodeURIComponent(acct)}&limit=${lim}&sort=desc`;
     }
     function loadQueryTemplate() {
-      const q = getQueriesForProject()[$('queryTemplate').value];
-      $('queryInput').value = q.query;
+      $('queryInput').value = queryEndpointFor($('queryTemplate').value);
     }
-    function runQuery() {
+    async function fetchHyperionActions(limit) {
+      const acct = projectAccount();
+      if (!isWaxAccount(acct)) throw new Error(`Compte « ${acct} » invalide pour l'API Hyperion (1 à 12 caractères : a-z, 1-5, point). Sélectionnez un projet rattaché à un compte WAX valide.`);
+      if (!LIVE.hyperionActions) throw new Error('Accès Hyperion indisponible (couche de données non chargée).');
+      const lim = Math.min(100, Math.max(limit || 20, 20));
+      const res = await LIVE.hyperionActions({ account: acct, limit: lim, sort: 'desc' });
+      return Array.isArray(res && res.actions) ? res.actions : [];
+    }
+    function transferRowsFromActions(actions, limit) {
+      const info = tokenRawSymbol();
+      const want = LIVE.normalizeSym ? LIVE.normalizeSym(info.raw) : info.raw;
+      return actions
+        .filter(a => a && a.act && a.act.name === 'transfer' && a.act.data)
+        .filter(a => {
+          if (info.contract && a.act.account !== info.contract) return false;
+          const q = LIVE.parseQuantity ? LIVE.parseQuantity(a.act.data.quantity) : null;
+          return q ? (q.symbol === want || q.symbol === projectToken()) : true;
+        })
+        .slice(0, limit)
+        .map(a => {
+          const d = a.act.data;
+          return [d.from || '—', d.to || '—', d.quantity || '—', d.memo || '', (String(a.trx_id || '').slice(0, 8) + '…'), shortTime(a.timestamp || a['@timestamp'])];
+        });
+    }
+    function accountRowsFromActions(actions, limit) {
+      const info = tokenRawSymbol();
+      const sym = LIVE.normalizeSym ? LIVE.normalizeSym(info.raw) : info.raw;
+      const map = new Map();
+      const add = (name, amt, ts) => {
+        if (!name) return;
+        const e = map.get(name) || { count: 0, amount: 0, last: ts };
+        e.count++;
+        if (Number.isFinite(amt)) e.amount += amt;
+        if (ts && (!e.last || ts > e.last)) e.last = ts;
+        map.set(name, e);
+      };
+      actions.filter(a => a && a.act && a.act.name === 'transfer' && a.act.data).forEach(a => {
+        const d = a.act.data;
+        if (info.contract && a.act.account !== info.contract) return;
+        const q = LIVE.parseQuantity ? LIVE.parseQuantity(d.quantity) : null;
+        if (q && q.symbol !== sym) return;
+        add(d.from, q ? q.amount : NaN, a.timestamp || a['@timestamp']);
+        add(d.to, q ? q.amount : NaN, a.timestamp || a['@timestamp']);
+      });
+      return [...map.entries()]
+        .sort((x, y) => y[1].count - x[1].count)
+        .slice(0, limit)
+        .map(([name, e]) => [name, String(e.count), e.amount.toLocaleString('fr-FR', { maximumFractionDigits: 4 }) + ' ' + sym, shortTime(e.last)]);
+    }
+    async function nftRows(limit) {
+      const acct = projectAccount();
+      if (!isWaxAccount(acct)) throw new Error(`Compte « ${acct} » invalide pour AtomicAssets. Sélectionnez un projet rattaché à un compte WAX valide.`);
+      if (!LIVE.atomicAssets) throw new Error('Accès AtomicAssets indisponible (couche de données non chargée).');
+      const res = await LIVE.atomicAssets({ owner: acct, limit: limit, sort: 'desc' });
+      const data = Array.isArray(res && res.data) ? res.data : [];
+      return data.map(asset => {
+        const ts = asset.updated_at_time || asset.minted_at_time;
+        const when = ts ? new Date(Number(ts)).toISOString() : '';
+        return [asset.collection?.collection_name || '—', String(asset.asset_id || '—'), asset.owner || '—', String(asset.template?.template_id || asset.template?.data?.name || '—'), shortTime(when)];
+      });
+    }
+    async function runQuery() {
       const key = $('queryTemplate').value;
-      const qset = getQueriesForProject();
-      const q = qset[key];
-      const limit = parseInt($('queryLimit').value, 10);
-      const rows = q.rows.slice(0, limit);
-      $('resultHead').innerHTML = '<tr>' + q.head.map(h => `<th>${h}</th>`).join('') + '</tr>';
-      $('resultBody').innerHTML = rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('');
-      $('qTime').textContent = Math.floor(18 + Math.random() * 55) + ' ms';
+      const limit = parseInt($('queryLimit').value, 10) || 10;
+      const start = performance.now();
+      loadQueryTemplate();
+      setStatus('queryStatus', `Interrogation en cours pour ${projectName()}…`);
+      let head = [];
+      let rows = [];
+      let source = '—';
+      try {
+        if (key === 'nfts') {
+          head = ['Collection', 'Asset ID', 'Owner', 'Template', 'Mis à jour'];
+          rows = await nftRows(limit);
+          source = 'AtomicAssets';
+        } else if (key === 'accounts') {
+          head = ['Compte', 'Transferts (échantillon)', 'Montant (échantillon)', 'Dernière activité'];
+          const actions = await fetchHyperionActions(Math.max(limit * 5, 50));
+          rows = accountRowsFromActions(actions, limit);
+          source = 'Hyperion';
+        } else {
+          head = ['De', 'Vers', 'Montant', 'Memo', 'Tx', 'Heure'];
+          const actions = await fetchHyperionActions(Math.max(limit * 3, 20));
+          let transfers = transferRowsFromActions(actions, Math.max(limit * 3, 30));
+          if (key === 'swaps') {
+            const dex = ['swap.alcor', 'swap.taco', 'swap.box', 'swap.nefty'];
+            transfers = transfers.filter(r => /swap/i.test(String(r[3] || '')) || dex.includes(r[0]) || dex.includes(r[1]));
+          }
+          rows = transfers.slice(0, limit);
+          source = 'Hyperion';
+        }
+      } catch (e) {
+        head = ['Résultat'];
+        rows = [[e.message]];
+        $('resultHead').innerHTML = '<tr>' + head.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>';
+        $('resultBody').innerHTML = rows.map(r => '<tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('');
+        $('qTime').textContent = Math.round(performance.now() - start) + ' ms';
+        $('qRows').textContent = '0';
+        $('qSource').textContent = 'Erreur';
+        lastIndexer.rows = [];
+        lastIndexer.head = head;
+        lastIndexer.source = 'Erreur';
+        $('indexerApiExample').textContent = `# Endpoint\n${$('queryInput').value.trim()}\n\n# Erreur\n${e.message}`;
+        setStatus('queryStatus', `Échec de la requête : ${e.message}`, false);
+        return;
+      }
+      $('resultHead').innerHTML = '<tr>' + head.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>';
+      $('resultBody').innerHTML = rows.length
+        ? rows.map(r => '<tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('')
+        : `<tr><td colspan="${head.length}" class="muted">Aucun résultat reçu pour ce filtre.</td></tr>`;
+      $('qTime').textContent = Math.round(performance.now() - start) + ' ms';
       $('qRows').textContent = rows.length;
-      $('qSource').textContent = 'Mock index';
-      setStatus('queryStatus', `Requête exécutée pour ${projectName()} (${rows.length} lignes).`, true);
-      $('indexerApiExample').textContent = `# Requête\n${$('queryInput').value.trim()}\n\n# Résultat (simulé)\n${JSON.stringify(rows.map(r => Object.fromEntries(q.head.map((h,i)=>[h,r[i]]))), null, 2)}`;
+      $('qSource').textContent = source;
+      lastIndexer.rows = rows;
+      lastIndexer.head = head;
+      lastIndexer.source = source;
+      setStatus('queryStatus', `Requête exécutée pour ${projectName()} (${rows.length} ligne(s) reçue(s) via ${source}).`, rows.length > 0);
+      $('indexerApiExample').textContent = `# Endpoint\n${$('queryInput').value.trim()}\n\n# Résultat (${source}, ${rows.length} lignes)\n${JSON.stringify(rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]]))), null, 2)}`;
     }
-    $('queryTemplate').addEventListener('change', loadQueryTemplate);
+    $('queryTemplate').addEventListener('change', () => { loadQueryTemplate(); runQuery(); });
     $('runQuery').addEventListener('click', runQuery);
     $('saveQuerySupabase').addEventListener('click', async () => {
       const payload = [{
@@ -530,139 +621,253 @@
     // =========================
     // LENDING
     // =========================
-    const wallet = { project: 10000, USDT: 500, WAXP: 2000, supplied: 0, borrowedUSD: 0 };
+    const lendingScenario = { suppliedUSD: 0, borrowedUSD: 0 };
+    function priceForToken(t) {
+      const p = LIVE.tokenPrice ? LIVE.tokenPrice(t) : null;
+      if (Number.isFinite(p) && p > 0) return p;
+      const sym = normalizeToken(t);
+      const rawSym = sym === 'WAXP' ? 'WAX' : sym;
+      const found = WAX_TOKENS.find(x => x.symbol === rawSym && x.usd_price > 0 && x.trusted && !x.scam)
+        || WAX_TOKENS.find(x => x.symbol === rawSym && x.usd_price > 0);
+      return found ? found.usd_price : null;
+    }
     function renderLendingMarkets() {
       const t = projectToken();
-      $('lendSupplyApy').textContent = (t === 'WAXP' ? '4.8%' : '3.9%');
-      $('lendingMarkets').innerHTML = `
-        <tr><td><strong>${t}</strong></td><td class="up">${t === 'WAXP' ? '4.8%' : '3.9%'}</td><td class="down">6.2%</td><td>$1,200,000</td><td><span class="pill green">Oui (70%)</span></td></tr>
-        <tr><td><strong>WAXP</strong></td><td class="up">4.8%</td><td class="down">6.2%</td><td>$1,200,000</td><td><span class="pill green">Oui (70%)</span></td></tr>
-        <tr><td><strong>USDT</strong></td><td class="up">3.1%</td><td class="down">7.9%</td><td>$800,000</td><td><span class="pill green">Oui (85%)</span></td></tr>
-        <tr><td><strong>ETH (bridgé)</strong></td><td class="up">2.2%</td><td class="down">5.5%</td><td>$300,000</td><td><span class="pill orange">Oui (75%)</span></td></tr>
-      `;
-      // asset select
-      const opts = [
-        {v:t,p: priceForToken(t)},
-        {v:'WAXP',p:0.0524},
-        {v:'USDT',p:1},
-        {v:'ETH',p:3215.42}
-      ];
-      const seen = new Set();
-      $('lendAsset').innerHTML = opts.filter(o=>{ if(seen.has(o.v)) return false; seen.add(o.v); return true; })
-        .map(o=>`<option value="${o.v}" data-price="${o.p}">${o.v}</option>`).join('');
-      $('walletProjectLabel').textContent = `Wallet ${t}`;
+      $('lendTvl').textContent = '—';
+      $('lendBorrowed').textContent = '—';
+      $('lendSupplyApy').textContent = '—';
+      const assets = [...new Set([t, 'WAXP', 'USDT', 'ETH'])];
+      $('lendingMarkets').innerHTML = assets.map(sym => {
+        const p = priceForToken(sym);
+        return `<tr><td><strong>${esc(sym)}</strong></td><td>—</td><td>—</td><td>—</td><td><span class="pill gray">Non publié</span></td></tr>`;
+      }).join('');
+      $('lendAsset').innerHTML = assets.map(sym => {
+        const p = priceForToken(sym);
+        const label = p ? `${sym} — ${fmtPrice(p)}` : `${sym} — prix indisponible`;
+        return `<option value="${esc(sym)}" data-price="${p === null ? '' : p}">${esc(label)}</option>`;
+      }).join('');
+      $('walletProjectLabel').textContent = `Wallet ${t} (non connecté)`;
       updateWalletUI();
     }
-    function priceForToken(t) {
-      if (t === 'WAXP') return 0.0524; // prix de référence utilisé par la simulation
-      const sym = normalizeToken(t);
-      const found = WAX_TOKENS.find(x => x.symbol === sym && x.usd_price > 0 && x.trusted && !x.scam)
-                || WAX_TOKENS.find(x => x.symbol === sym && x.usd_price > 0);
-      if (found) return found.usd_price;
-      const base = {'TLM':0.0062,'TACO':0.0014,'NEFTY':0.0048,'BRWL':0.0021,'AETHER':0.0009,'HIVE':0.012,'KUMA':0.0007,'NOVO':0.0011,'WOMBAT':0.00035,'LSWAX':0.055,'WAXDAO':0.00015,'FWF':0.0002};
-      return base[t] || 0.01;
-    }
     function updateWalletUI() {
-      $('walletProject').textContent = wallet.project.toLocaleString('en-US', {maximumFractionDigits:2});
-      $('walletUSDT').textContent = wallet.USDT.toLocaleString('en-US', {maximumFractionDigits:2});
-      const hf = wallet.borrowedUSD <= 0 ? Infinity : (wallet.supplied / wallet.borrowedUSD);
-      $('healthFactor').textContent = hf === Infinity ? '∞' : hf.toFixed(2);
-      $('healthFactor').style.color = (hf === Infinity || hf >= 1.5) ? 'var(--green)' : (hf >= 1.1 ? 'var(--accent2)' : 'var(--red)');
+      $('walletProject').textContent = '—';
+      $('walletUSDT').textContent = '—';
+      $('healthFactor').textContent = '—';
+      $('healthFactor').style.color = '';
     }
-    $('lendSubmit').addEventListener('click', () => {
+    $('lendSubmit').addEventListener('click', async () => {
       const action = $('lendAction').value;
       const asset = $('lendAsset').value;
-      const price = parseFloat($('lendAsset').selectedOptions[0].dataset.price);
+      const opt = $('lendAsset').selectedOptions[0];
+      let price = opt ? parseFloat(opt.dataset.price) : NaN;
+      if (!Number.isFinite(price) || price <= 0) {
+        try { if (LIVE.loadTokens) await LIVE.loadTokens(true); } catch (e) {}
+        price = priceForToken(asset);
+        renderLendingMarkets();
+      }
       const amount = parseFloat($('lendAmount').value);
-      if (!amount || amount <= 0) return setStatus('lendStatus','Montant invalide.', false);
-      const key = asset === 'USDT' ? 'USDT' : (asset === 'WAXP' ? 'WAXP' : 'project');
+      if (!amount || amount <= 0) return setStatus('lendStatus', 'Montant invalide.', false);
+      if (!Number.isFinite(price) || price <= 0) return setStatus('lendStatus', `Prix Alcor indisponible pour ${asset} : calcul impossible.`, false);
+      const value = amount * price;
       if (action === 'supply') {
-        if ((wallet[key] ?? wallet.project) < amount) return setStatus('lendStatus', `Solde insuffisant en ${asset}.`, false);
-        wallet[key] = (wallet[key] ?? wallet.project) - amount;
-        wallet.supplied += amount * price;
-        setStatus('lendStatus', `Dépôt réussi: ${amount} ${asset} fourni (simulé). Valeur: $${(amount*price).toFixed(2)}.`, true);
+        lendingScenario.suppliedUSD += value;
+        setStatus('lendStatus', `Scénario : dépôt de ${amount} ${asset} ≈ $${value.toFixed(2)} au prix Alcor (${fmtPrice(price)}). Aucune transaction envoyée.`, true);
       } else {
-        const borrowValue = amount * price;
-        const maxBorrow = wallet.supplied * 0.7;
-        if (borrowValue > maxBorrow - wallet.borrowedUSD) return setStatus('lendStatus', `Emprunt refusé: collatéral insuffisant. Capacité restante: $${Math.max(0,maxBorrow-wallet.borrowedUSD).toFixed(2)}.`, false);
-        wallet[key] = (wallet[key] ?? wallet.project) + amount;
-        wallet.borrowedUSD += borrowValue;
-        setStatus('lendStatus', `Emprunt réussi: ${amount} ${asset} (simulé). Surveillez le health factor.`, true);
+        lendingScenario.borrowedUSD += value;
+        setStatus('lendStatus', `Scénario : emprunt de ${amount} ${asset} ≈ $${value.toFixed(2)} au prix Alcor (${fmtPrice(price)}). Aucun marché ni limite de collatéral n'est publié ici ; health factor non calculé.`, true);
       }
       updateWalletUI();
     });
     $('lendReset').addEventListener('click', () => {
-      wallet.project = 10000; wallet.USDT = 500; wallet.WAXP = 2000; wallet.supplied = 0; wallet.borrowedUSD = 0;
+      lendingScenario.suppliedUSD = 0;
+      lendingScenario.borrowedUSD = 0;
       updateWalletUI();
-      setStatus('lendStatus','Simulation réinitialisée.');
+      setStatus('lendStatus', 'Scénario réinitialisé. Aucune donnée de marché n\'est affichée.');
     });
     $('saveLendingSupabase').addEventListener('click', async () => {
       const payload = [{
         project_id: selectedProject?.id || 'wax-generic',
-        wallet_project_balance: wallet.project,
-        wallet_usdt_balance: wallet.USDT,
-        supplied_usd: wallet.supplied,
-        borrowed_usd: wallet.borrowedUSD,
-        health_factor: wallet.borrowedUSD <= 0 ? null : (wallet.supplied / wallet.borrowedUSD),
+        wallet_project_balance: null,
+        wallet_usdt_balance: null,
+        supplied_usd: lendingScenario.suppliedUSD,
+        borrowed_usd: lendingScenario.borrowedUSD,
+        health_factor: null,
         created_at: new Date().toISOString()
       }];
-      await supabaseInsert('lending_positions', payload, 'lendStatus', 'Position lending sauvegardée dans Supabase.');
+      await supabaseInsert('lending_positions', payload, 'lendStatus', 'Scénario lending sauvegardé dans Supabase.');
     });
 
-    // =========================
     // ANALYTICS
     // =========================
-    function renderBars(containerId, labels, values, colorClass) {
-      const max = Math.max(...values.map(v => typeof v === 'number' ? v : parseFloat(v)));
+    function renderBars(containerId, labels, values, colorClass, formatter) {
+      const nums = values.map(v => typeof v === 'number' ? v : parseFloat(v));
+      const max = Math.max(0, ...nums.filter(Number.isFinite));
+      if (!values.length || !(max > 0)) {
+        $(containerId).innerHTML = '<div class="muted">Aucune donnée reçue sur cette période.</div>';
+        return;
+      }
       $(containerId).innerHTML = labels.map((label, i) => {
-        const raw = values[i];
-        const num = typeof raw === 'number' ? raw : parseFloat(raw);
+        const num = Number.isFinite(nums[i]) ? nums[i] : 0;
         const h = Math.max(6, Math.round((num / max) * 170));
-        return `<div class="bar-wrap"><div class="bar-val">${raw}</div><div class="bar ${colorClass || ''}" style="height:${h}px"></div><div class="bar-label">${label}</div></div>`;
+        const display = formatter ? formatter(num) : values[i];
+        return `<div class="bar-wrap"><div class="bar-val">${esc(display)}</div><div class="bar ${colorClass || ''}" style="height:${h}px"></div><div class="bar-label">${esc(label)}</div></div>`;
       }).join('');
     }
-    function renderAnalyticsForProject() {
-      const p = selectedProject;
-      const name = projectName();
-      const token = projectToken();
-      const factor = p ? (p.category.includes('DeFi') ? 1.2 : p.category.includes('NFT') ? 1.0 : 1.4) : 1;
-      $('anUsers').textContent = Math.round(48210 * factor).toLocaleString('fr-FR');
-      $('anTx').textContent = (1.92 * factor).toFixed(2) + 'M';
-      $('anVol').textContent = '$' + Math.round(184 * factor) + 'K';
-      $('anUsersDelta').textContent = '+6.1%'; $('anUsersDelta').className = 'delta up';
-      $('anTxDelta').textContent = '+2.4%'; $('anTxDelta').className = 'delta up';
-      $('anVolDelta').textContent = '-4.8%'; $('anVolDelta').className = 'delta down';
-      $('anRisk').textContent = p?.category.includes('DeFi') ? 'Moyen' : 'Faible';
-      $('anRiskNote').textContent = p?.category.includes('DeFi') ? 'Surveiller liquidité/oracle' : 'Surveillance normale';
-
-      renderBars('dexChart', ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'], [120,150,132,188,164,210,196].map(v=>Math.round(v*factor)), '');
-      renderBars('txChart', ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'], [1.2,1.4,1.35,1.7,1.6,1.92,1.85].map(v=>(v*factor).toFixed(2)+'M'), 'blue');
-
-      const entities = p?.category.includes('NFT')
-        ? [[`${name} Collection`, '$42.1K','8,240 ventes','+5.2%'],['AtomicHub market','$28.9K','6,110 ventes','-2.1%'],['NeftyBlocks drops','$15.4K','1,280 ventes','+9.8%'],['Secondary market','$11.7K','3,940 ventes','+1.3%']]
-        : p?.category.includes('DeFi')
-        ? [[`${token}/WAXP pool`, '$142K','18,240 swaps','+5.2%'],[`${token}/USDT pool`, '$88K','9,110 swaps','-2.1%'],['Staking vault','$55K','1,280 actions','+9.8%'],['Treasury flows','$31K','940 tx','+1.3%']]
-        : [[`${name} core`, '$42.1K','8,240 actions','+5.2%'],[`${token} transfers`, '$28.9K','6,110 tx','-2.1%'],['Marketplace/users', '$15.4K','1,280 actions','+9.8%'],['Staking/rewards', '$11.7K','3,940 tx','+1.3%']];
-      $('topEntities').innerHTML = entities.map(e => `<tr><td>${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td class="${e[3].startsWith('+')?'up':'down'}">${e[3]}</td></tr>`).join('');
-      renderFeed();
+    function fmtCompactUSD(v) {
+      if (!Number.isFinite(v)) return '—';
+      if (v >= 1000000) return '$' + (v / 1000000).toFixed(2) + 'M';
+      if (v >= 1000) return '$' + (v / 1000).toFixed(1) + 'K';
+      return '$' + v.toFixed(2);
     }
-    function renderFeed() {
-      const name = projectName();
-      const token = projectToken();
-      const events = [
-        { text: `whale.wam a transféré 250,000 ${token} lié à ${name}`, tag: 'Whale', cls: 'orange' },
-        { text: `${projectAccount()} a exécuté un pic d'actions (surveillance)`, tag: 'Activité', cls: '' },
-        { text: `nouveau wallet actif détecté sur ${name}`, tag: 'Nouveau', cls: 'green' },
-        { text: `volume ${token} en hausse sur 1h`, tag: 'Volume', cls: 'green' },
-        { text: `mouvement inhabituel détecté (à corréler avec oracle/indexeur)`, tag: 'Alerte', cls: 'red' }
-      ];
-      const t = new Date();
-      $('walletFeed').innerHTML = events.map((e, i) => {
-        const time = new Date(t.getTime() - i * 7 * 60000).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
-        return `<li><div><strong>${time}</strong> — ${e.text}</div><span class="pill ${e.cls}">${e.tag}</span></li>`;
-      }).join('');
+    function clearAnalytics(msg) {
+      $('anUsers').textContent = '—';
+      $('anTx').textContent = '—';
+      $('anVol').textContent = '—';
+      $('anUsersDelta').textContent = '—'; $('anUsersDelta').className = 'delta';
+      $('anTxDelta').textContent = '—'; $('anTxDelta').className = 'delta';
+      $('anVolDelta').textContent = '—'; $('anVolDelta').className = 'delta';
+      renderBars('dexChart', [], [], '');
+      renderBars('txChart', [], [], 'blue');
+      $('topEntities').innerHTML = `<tr><td colspan="4" class="muted">${esc(msg)}</td></tr>`;
+      $('walletFeed').innerHTML = `<li><div class="muted">${esc(msg)}</div><span class="pill gray">Hyperion</span></li>`;
+      if ($('analyticsStatus')) setStatus('analyticsStatus', msg, false);
     }
-    $('refreshFeed').addEventListener('click', renderFeed);
+    async function renderAnalyticsForProject() {
+      const acct = projectAccount();
+      const tokenSym = projectToken();
+      const tok = LIVE.findToken ? LIVE.findToken(tokenSym) : null;
+      if (tok) {
+        $('anRisk').textContent = tok.scam ? 'Scam signalé' : (tok.trusted ? 'Vérifié (Alcor)' : (tok.usd_price > 0 ? 'Prix Alcor' : 'Non vérifié'));
+        $('anRiskNote').textContent = `Score Alcor ${tok.score ?? '—'} • ${tok.contract || '—'}`;
+      } else {
+        $('anRisk').textContent = '—';
+        $('anRiskNote').textContent = 'Token introuvable chez Alcor';
+      }
+      if ($('analyticsStatus')) setStatus('analyticsStatus', `Chargement des actions récentes pour ${projectName()}…`);
+      if (!isWaxAccount(acct)) {
+        clearAnalytics(`Compte « ${acct} » invalide pour Hyperion : sélectionnez un projet rattaché à un compte WAX valide.`);
+        return;
+      }
+      let actions = [];
+      try {
+        const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 19);
+        const res = await LIVE.hyperionActions({ account: acct, limit: 500, sort: 'desc', after: since });
+        actions = Array.isArray(res && res.actions) ? res.actions : [];
+      } catch (e) {
+        clearAnalytics(`Hyperion indisponible : ${e.message}`);
+        return;
+      }
+      let assets = [];
+      try {
+        const r = await LIVE.atomicAssets({ owner: acct, limit: 5, sort: 'desc' });
+        assets = Array.isArray(r && r.data) ? r.data : [];
+      } catch (e) { assets = []; }
+
+      const info = tokenRawSymbol();
+      const symNorm = LIVE.normalizeSym ? LIVE.normalizeSym(info.raw) : info.raw;
+      const price = priceForToken(tokenSym);
+      const isTokenTransfer = a => {
+        if (!a.act || a.act.name !== 'transfer' || !a.act.data) return false;
+        if (info.contract && a.act.account !== info.contract) return false;
+        const q = LIVE.parseQuantity ? LIVE.parseQuantity(a.act.data.quantity) : null;
+        return q ? q.symbol === symNorm : true;
+      };
+      const transfers = actions.filter(isTokenTransfer);
+
+      const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const dayLabels = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - i);
+        days.push({ key: dayKey(d), label: dayLabels[d.getDay()] });
+      }
+      const txByDay = Object.fromEntries(days.map(d => [d.key, 0]));
+      const volByDay = Object.fromEntries(days.map(d => [d.key, 0]));
+      const actors = new Set();
+      const cutoff24 = Date.now() - 24 * 3600 * 1000;
+      let recent24 = 0;
+      let totalVolUSD = 0;
+      let totalVolToken = 0;
+      actions.forEach(a => {
+        const ts = new Date(a.timestamp || a['@timestamp']);
+        if (Number.isNaN(ts.getTime())) return;
+        const k = dayKey(ts);
+        if (k in txByDay) txByDay[k]++;
+        if (ts.getTime() >= cutoff24) {
+          recent24++;
+          const actor = a.act?.authorization?.[0]?.actor;
+          if (actor) actors.add(actor);
+          if (a.act?.data?.from) actors.add(a.act.data.from);
+          if (a.act?.data?.to) actors.add(a.act.data.to);
+        }
+      });
+      transfers.forEach(a => {
+        const ts = new Date(a.timestamp || a['@timestamp']);
+        const q = LIVE.parseQuantity ? LIVE.parseQuantity(a.act.data.quantity) : null;
+        if (!q) return;
+        totalVolToken += q.amount;
+        if (Number.isFinite(price)) totalVolUSD += q.amount * price;
+        if (!Number.isNaN(ts.getTime())) {
+          const k = dayKey(ts);
+          if (k in volByDay && Number.isFinite(price)) volByDay[k] += q.amount * price;
+        }
+      });
+
+      $('anUsers').textContent = actors.size ? actors.size.toLocaleString('fr-FR') : '—';
+      $('anTx').textContent = recent24 ? recent24.toLocaleString('fr-FR') : '—';
+      $('anUsersDelta').textContent = `échantillon : ${actions.length} actions reçues`;
+      $('anUsersDelta').className = 'delta';
+      $('anTxDelta').textContent = 'actions des dernières 24 h (échantillon)';
+      $('anTxDelta').className = 'delta';
+      if (Number.isFinite(price)) {
+        $('anVol').textContent = fmtCompactUSD(totalVolUSD);
+      } else if (transfers.length) {
+        $('anVol').textContent = totalVolToken.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' ' + symNorm;
+      } else {
+        $('anVol').textContent = '—';
+      }
+      $('anVolDelta').textContent = `7 jours : ${transfers.length} transfert(s) ${symNorm} reçu(s)`;
+      $('anVolDelta').className = 'delta';
+
+      renderBars('dexChart', days.map(d => d.label), days.map(d => volByDay[d.key]), '', fmtCompactUSD);
+      renderBars('txChart', days.map(d => d.label), days.map(d => txByDay[d.key]), 'blue', v => String(Math.round(v)));
+
+      const entMap = new Map();
+      const addEnt = (name, amt) => {
+        if (!name) return;
+        const e = entMap.get(name) || { amount: 0, count: 0 };
+        e.count++;
+        if (Number.isFinite(amt)) e.amount += amt;
+        entMap.set(name, e);
+      };
+      transfers.forEach(a => {
+        const q = LIVE.parseQuantity ? LIVE.parseQuantity(a.act.data.quantity) : null;
+        addEnt(a.act.data.from, q ? q.amount : NaN);
+        addEnt(a.act.data.to, q ? q.amount : NaN);
+      });
+      const entities = [...entMap.entries()].sort((x, y) => y[1].amount - x[1].amount).slice(0, 8);
+      $('topEntities').innerHTML = entities.length
+        ? entities.map(([name, e]) => `<tr><td>${esc(name)}</td><td>${esc(e.amount.toLocaleString('fr-FR', { maximumFractionDigits: 4 }) + ' ' + symNorm)}</td><td>${e.count}</td><td>Hyperion</td></tr>`).join('')
+        : `<tr><td colspan="4" class="muted">Aucun transfert ${esc(symNorm)} reçu dans l'échantillon.</td></tr>`;
+
+      const events = [];
+      transfers.slice(0, 8).forEach(a => {
+        const d = a.act.data;
+        events.push({ time: shortTime(a.timestamp || a['@timestamp']), text: `${d.from || '—'} → ${d.to || '—'} : ${d.quantity || '—'}`, tag: 'Transfert', cls: '' });
+      });
+      assets.slice(0, 4).forEach(asset => {
+        const ts = asset.updated_at_time || asset.minted_at_time;
+        events.push({ time: ts ? shortTime(new Date(Number(ts)).toISOString()) : '—', text: `${asset.owner || '—'} détient l'asset ${asset.asset_id || '—'} (${asset.collection?.collection_name || 'collection inconnue'})`, tag: 'NFT', cls: 'green' });
+      });
+      $('walletFeed').innerHTML = events.length
+        ? events.map(e => `<li><div><strong>${esc(e.time)}</strong> — ${esc(e.text)}</div><span class="pill ${e.cls}">${esc(e.tag)}</span></li>`).join('')
+        : `<li><div class="muted">Aucun transfert récent reçu pour ce compte.</div><span class="pill gray">Hyperion</span></li>`;
+
+      if ($('analyticsStatus')) setStatus('analyticsStatus', `Données reçues à ${nowTime()} : ${actions.length} actions (7 j, échantillon limité à 500), ${transfers.length} transfert(s) ${symNorm}, ${assets.length} asset(s) AtomicAssets.`, actions.length > 0);
+    }
+    $('refreshFeed').addEventListener('click', () => { renderAnalyticsForProject(); });
     $('saveAnalyticsSupabase').addEventListener('click', async () => {
       const payload = [{
         project_id: selectedProject?.id || 'wax-generic',
@@ -683,46 +888,51 @@
     // =========================
     function renderBridgeRoutes() {
       const token = projectToken();
-      $('bridgeAsset').innerHTML = `
-        <option value="${token}">${token}</option>
-        <option value="WAXP">WAXP</option>
-        <option value="USDT">USDT</option>
-        <option value="ETH">ETH</option>
-      `;
+      const assets = [...new Set([token, 'WAXP', 'USDT', 'ETH'])];
+      $('bridgeAsset').innerHTML = assets.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
       const rows = [
-        ['WAX ↔ Ethereum', 'Actif', '~$1.20', '3-8 min'],
-        ['WAX ↔ BNB Chain', 'Actif', '~$0.40', '2-5 min'],
-        ['WAX ↔ Solana', 'Limité', '~$0.60', '5-12 min'],
-        ['Messaging universel (dApps)', 'Manquant', '—', '—']
+        ['WAX ↔ Ethereum', 'À confirmer', '—', '—'],
+        ['WAX ↔ BNB Chain', 'À confirmer', '—', '—'],
+        ['WAX ↔ Solana', 'À confirmer', '—', '—'],
+        ['Messaging universel (dApps)', 'Non vérifié', '—', '—']
       ];
       $('bridgeRoutes').innerHTML = rows.map(r => {
-        const pill = r[1] === 'Actif' ? 'green' : r[1] === 'Limité' ? 'orange' : 'red';
-        return `<tr><td>${r[0]}</td><td><span class="pill ${pill}">${r[1]}</span></td><td>${r[2]}</td><td>${r[3]}</td></tr>`;
+        const pill = r[1] === 'Actif' ? 'green' : r[1] === 'À confirmer' ? 'orange' : 'gray';
+        return `<tr><td>${esc(r[0])}</td><td><span class="pill ${pill}">${esc(r[1])}</span></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`;
       }).join('');
       $('bridgeProjectName').textContent = projectName();
     }
-    $('bridgeSend').addEventListener('click', () => {
+    $('bridgeSend').addEventListener('click', async () => {
       const from = $('bridgeFrom').value, to = $('bridgeTo').value, asset = $('bridgeAsset').value;
       const amount = parseFloat($('bridgeAmount').value); const addr = $('bridgeAddr').value.trim();
-      if (from === to) return setStatus('bridgeStatus','La source et la destination doivent être différentes.', false);
-      if (!amount || amount <= 0) return setStatus('bridgeStatus','Montant invalide.', false);
-      if (!addr) return setStatus('bridgeStatus','Adresse / compte destination requis.', false);
-      const fee = (amount * 0.001 + 0.2).toFixed(4);
-      const eta = (from === 'WAX' || to === 'WAX') ? '3-8 min' : '5-12 min';
-      const id = 'BRG-' + Math.random().toString(36).slice(2,10).toUpperCase();
-      setStatus('bridgeStatus', `Simulation ${id}: ${amount} ${asset} (${projectName()}) de ${from} vers ${to} (${addr}). Frais estimés: ${fee} ${asset}. ETA: ${eta}.`, true);
-      window._lastBridge = { project_id: selectedProject?.id || 'wax-generic', asset, amount, from_chain: from, to_chain: to, destination: addr, fee_estimate: fee, eta, created_at: new Date().toISOString() };
+      if (from === to) return setStatus('bridgeStatus', 'La source et la destination doivent être différentes.', false);
+      if (!amount || amount <= 0) return setStatus('bridgeStatus', 'Montant invalide.', false);
+      if (!addr) return setStatus('bridgeStatus', 'Adresse / compte destination requis.', false);
+      setStatus('bridgeStatus', 'Vérification de la destination…');
+      let verified = null;
+      let detail = '';
+      if (isWaxAccount(addr)) {
+        const v = LIVE.verifyWaxAccount ? await LIVE.verifyWaxAccount(addr) : { ok: false, error: 'RPC indisponible' };
+        verified = v.ok;
+        detail = v.ok ? `compte WAX ${addr} trouvé via RPC` : `compte WAX ${addr} introuvable ou RPC en erreur (${v.error || 'réponse vide'})`;
+      } else if (to === 'WAX') {
+        verified = false;
+        detail = `adresse « ${addr} » : format de compte WAX invalide`;
+      } else {
+        verified = null;
+        detail = `destination ${to} non vérifiable ici (aucune API publique interrogée pour cette chaîne)`;
+      }
+      setStatus('bridgeStatus', `Vérification ${from} → ${to} : ${amount} ${asset} pour ${projectName()} — ${detail}. Aucun transfert effectué ; confirmez frais et délais auprès du bridge officiel.`, verified === true);
+      window._lastBridge = { project_id: selectedProject?.id || 'wax-generic', asset, amount, from_chain: from, to_chain: to, destination: addr, fee_estimate: null, eta: null, created_at: new Date().toISOString() };
     });
     $('saveBridgeSupabase').addEventListener('click', async () => {
-      if (!window._lastBridge) return setStatus('bridgeStatus','Aucune simulation à sauvegarder. Lancez une simulation d\'abord.', false);
-      await supabaseInsert('bridge_transfers', [window._lastBridge], 'bridgeStatus', 'Transfert bridge sauvegardé dans Supabase.');
+      if (!window._lastBridge) return setStatus('bridgeStatus', 'Aucune vérification à sauvegarder. Lancez d\'abord une vérification de destination.', false);
+      await supabaseInsert('bridge_transfers', [window._lastBridge], 'bridgeStatus', 'Vérification bridge sauvegardée dans Supabase.');
     });
 
-    // =========================
     // DEV & SECURITY
     // =========================
     function getChecklistForProject() {
-      const p = selectedProject;
       const common = [
         'Comptes & permissions (owner/active) vérifiés',
         'Tests des actions contrat (happy path)',
@@ -734,18 +944,15 @@
         'Oracle/indexeur redondant (fallback)',
         'Plan incident (pause/rollback/annonce)'
       ];
-      // precheck based on category
-      const pre = [true,true,true,true,true,true,false,false,false];
-      if (p?.category.includes('DeFi')) { pre[7] = false; pre[6] = false; }
-      if (p?.category.includes('NFT')) { pre[1] = true; pre[7] = false; }
-      return common.map((label, i) => ({label, checked: pre[i]}));
+      // Aucun contrôle n'est pré-coché : l'utilisateur atteste chaque point.
+      return common.map(label => ({label, checked: false}));
     }
     function renderChecklist() {
       const items = getChecklistForProject();
       $('checklist').innerHTML = items.map((it, idx) => `
         <li>
           <label class="inline-check"><input type="checkbox" class="chk" ${it.checked ? 'checked' : ''} data-idx="${idx}">${it.label}</label>
-          <span class="pill ${it.checked ? 'green' : (idx===6 ? 'red':'orange')}">${it.checked ? 'OK' : (idx===6 ? 'Manquant':'À faire')}</span>
+          <span class="pill ${it.checked ? 'green' : 'orange'}">${it.checked ? 'OK' : 'À faire'}</span>
         </li>`).join('');
       $('checklist').querySelectorAll('.chk').forEach(c => c.addEventListener('change', updateScanScore));
     }
@@ -760,8 +967,8 @@
       $('healthScore').style.color = score >= 85 ? 'var(--green)' : (score >= 60 ? 'var(--accent2)' : 'var(--red)');
       const pills = $('checklist').querySelectorAll('.pill');
       checks.forEach((c, i) => {
-        pills[i].className = 'pill ' + (c.checked ? 'green' : (i===6 ? 'red':'orange'));
-        pills[i].textContent = c.checked ? 'OK' : (i===6 ? 'Manquant':'À faire');
+        pills[i].className = 'pill ' + (c.checked ? 'green' : 'orange');
+        pills[i].textContent = c.checked ? 'OK' : 'À faire';
       });
       return {passed,total,score};
     }
@@ -782,19 +989,26 @@
       if (!rows.find(r=>r[1].includes('Indexeur'))) rows.push(map['Indexeur']);
       $('recommendations').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pill ${r[2]==='Critique'?'red':'orange'}">${r[2]}</span></td></tr>`).join('');
     }
-    $('runScan').addEventListener('click', () => {
+    $('runScan').addEventListener('click', async () => {
       const {passed,total,score} = updateScanScore();
       const t = nowTime();
       $('lastScan').textContent = t;
+      const acct = projectAccount();
       const lines = [
-        `[${t}] Scan local démarré pour ${projectName()}...`,
-        `[check] Contrôles passés: ${passed}/${total}`,
-        `[score] Score de préparation: ${score}/100`,
-        score < 100 ? '[warn] Manques possibles: audit, fallback oracle/indexeur, plan incident.' : '[ok] Base de contrôle complète.',
-        `[next] Priorités: ${(selectedProject?.needs||['Oracle','Indexeur']).join(', ')}`
+        `[${t}] Scan démarré pour ${projectName()}...`,
+        `[check] Contrôles cochés : ${passed}/${total}`,
+        `[score] Score d'auto-évaluation : ${score}/100`,
+        score < 100 ? '[warn] Points non cochés : vérifiez notamment l\'audit, le fallback oracle/indexeur et le plan incident.' : '[ok] Tous les contrôles sont cochés dans la checklist.'
       ];
+      if (isWaxAccount(acct) && LIVE.verifyWaxAccount) {
+        const v = await LIVE.verifyWaxAccount(acct);
+        lines.push(v.ok ? `[rpc] Compte ${acct} : trouvé via RPC WAX.` : `[rpc] Compte ${acct} : introuvable ou RPC en erreur (${v.error || 'réponse vide'}).`);
+      } else {
+        lines.push(`[rpc] Aucun compte WAX valide à vérifier (« ${acct} »).`);
+      }
+      lines.push(`[next] Priorités : ${(selectedProject?.needs||['Oracle','Indexeur']).join(', ')}`);
       $('consoleOut').textContent = lines.join('\n');
-      setStatus('scanStatus', `Scan terminé (${t}) — score ${score}/100.`, score >= 85 ? true : false);
+      setStatus('scanStatus', `Scan terminé (${t}) — ${passed}/${total} contrôles cochés, score ${score}/100.`, score >= 85 ? true : false);
       window._lastScan = { project_id: selectedProject?.id || 'wax-generic', project_name: projectName(), score, passed, total, created_at: new Date().toISOString() };
     });
     $('resetChecks').addEventListener('click', () => { renderChecklist(); updateScanScore(); $('lastScan').textContent='Jamais'; setStatus('scanStatus','Checklist réinitialisée.'); $('consoleOut').textContent='[init] Console réinitialisée.\n[info] Sélectionnez un projet puis lancez un scan.'; });
@@ -1133,7 +1347,7 @@ create table if not exists public.wax_security_scans (
   created_at timestamptz default now()
 );
 
--- RLS (démo). Pour production, restreindre par utilisateur (auth.uid()).
+-- RLS basique (lecture/écriture anon). Pour la production, restreindre par utilisateur (auth.uid()).
 alter table public.wax_projects enable row level security;
 alter table public.wax_tokens enable row level security;
 alter table public.wax_oracle_snapshots enable row level security;
@@ -1143,7 +1357,7 @@ alter table public.wax_analytics_snapshots enable row level security;
 alter table public.wax_bridge_transfers enable row level security;
 alter table public.wax_security_scans enable row level security;
 
--- Policies demo (lecture/écriture publique via anon) : A RESTREINDRE EN PROD
+-- Policies à restreindre en production (lecture/écriture publique via anon par défaut)
 create policy "anon_read_projects" on public.wax_projects for select using (true);
 create policy "anon_insert_projects" on public.wax_projects for insert with check (true);
 create policy "anon_read_tokens" on public.wax_tokens for select using (true);
@@ -1184,14 +1398,14 @@ insert into public.wax_projects (id,name,category,type,token,tokens,account,webs
 ('defibox','Defibox','DeFi','DEX / Liquidity','BOX',array['BOX'],'defibox','https://wax.defibox.io','Actif',array['Oracle','Analytics','Lending']),
 ('waxonedge','WaxOnEdge','DeFi','DEX aggregator','WAXP',array['WAXP'],'waxonedge','https://waxonedge.app','Actif',array['Oracle','Analytics','Bridge']),
 ('wax-fun','WAX.FUN','DeFi','DeFi / Gaming','WAXP',array['WAXP','KING'],'wax.fun','https://wax.fun','Actif',array['Oracle','Analytics','Dev & Sécurité']),
-('music-mogul','Music Mogul','GameFi','Jeu / Simulation musicale','MUSIC',array['MUSIC'],'musicmogul','https://musicmogul.io','Actif',array['Analytics','Indexeur']),
+('music-mogul','Music Mogul','GameFi','Jeu musical','MUSIC',array['MUSIC'],'musicmogul','https://musicmogul.io','Actif',array['Analytics','Indexeur']),
 ('pantheon','Pantheon','GameFi','Jeu de cartes / Bluff','PANTHEON',array['PANTHEON'],'pantheon','https://pantheon.gg','Actif',array['Analytics','Oracle','Indexeur']),
 ('nft-battle-miners','NFT Battle Miners','GameFi','Jeu minier / Stratégie','NBMC',array['NBMC'],'nftbattleminers','https://nftbattleminers.com','Actif',array['Analytics','Indexeur','Oracle']),
 ('acryptia','Acryptia','GameFi','Jeu de cartes / Donjon','TACO',array['TACO'],'acryptia','https://acryptia.com','Actif',array['Analytics','Indexeur']),
 ('atomicads','AtomicAds','Marketing','Réseau publicitaire NFT/Web3','WAXP',array['WAXP'],'atomicads','https://atomicads.io','Actif',array['Analytics','Dev & Sécurité']),
 ('bountyblok','bountyblok','Outils','Campagnes / Giveaways / NFT tools','WAXP',array['WAXP'],'bountyblok','https://www.bountyblok.io','Actif',array['Dev & Sécurité','Analytics','Indexeur']),
 ('brigade','Brigade','GameFi','Jeu idle / Management','TACO',array['TACO'],'brigade','https://brigade.gg','Actif',array['Analytics','Indexeur']),
-('chick-and-rich','Chick And Rich','GameFi','Jeu farming / Simulation','CHICK',array['CHICK','CRG','CRF','CRW'],'chickandrich','https://www.chickandrich.com','Actif',array['Analytics','Indexeur']),
+('chick-and-rich','Chick And Rich','GameFi','Jeu farming','CHICK',array['CHICK','CRG','CRF','CRW'],'chickandrich','https://www.chickandrich.com','Actif',array['Analytics','Indexeur']),
 ('combz','Combz','GameFi','Jeu idle / Gestion spatiale','COMBZ',array['COMBZ'],'combz','https://combz.io','Actif',array['Analytics','Indexeur']),
 ('consumerbreak','ConsumerBreak','NFT','Art / Cartes / Expériences','WAXP',array['WAXP'],'consumerbreak','https://consumerbreak.com','Actif',array['Indexeur','Analytics']),
 ('cryptomonkeys','cryptomonKeys','NFT','Collection communautaire','WAXP',array['WAXP'],'cryptomonkeys','https://cryptomonkeys.io','Actif',array['Indexeur','Analytics']),
@@ -1201,7 +1415,7 @@ insert into public.wax_projects (id,name,category,type,token,tokens,account,webs
 ('outlaw-troopers','Outlaw Troopers','GameFi','Jeu stratégie / RPG','TROOPER',array['TROOPER','OLT'],'outlawtroopers','https://outlawtroopers.io','Actif',array['Analytics','Indexeur','Oracle']),
 ('outlaw-troopers-drone-racing','Outlaw Troopers x Alien Worlds Drone Racing','GameFi','Jeu course / NFT','TLM',array['TLM'],'outlawtroopers','https://outlawtroopers.io','Actif',array['Analytics','Indexeur']),
 ('planetary-defense','Planetary Defense','GameFi','Jeu stratégie / Combat','TLM',array['TLM'],'planetarydefense','https://beta.planetarydefense.io','Actif',array['Analytics','Indexeur']),
-('prospectors','Prospectors','GameFi','Jeu économie / Simulation','PGL',array['PGL','PSS'],'prospectors','https://prospectors.io','Actif',array['Analytics','Oracle','Indexeur']),
+('prospectors','Prospectors','GameFi','Jeu économie','PGL',array['PGL','PSS'],'prospectors','https://prospectors.io','Actif',array['Analytics','Oracle','Indexeur']),
 ('realm-of-aetherion','Realm of Aetherion','GameFi','RPG / Fantasy','AETHERION',array['AETHERION'],'aetherion','https://realmofaetherion.io','Actif',array['Analytics','Indexeur']),
 ('rustveil','Rustveil','GameFi','RPG / Mining / Crafting','WAXP',array['WAXP'],'rustveil','https://rustveil.io','Actif',array['Analytics','Indexeur']),
 ('the-captains-helm','The Captain''s Helm','GameFi','Jeu pirates / Stratégie','WAXP',array['WAXP','RUM'],'captainshelm','https://captainshelm.io','Actif',array['Analytics','Indexeur']),
@@ -4265,16 +4479,8 @@ async function insertRows(table, rows) {
   return true;
 }
 
-// Exemple: sauvegarder un snapshot oracle
-await insertRows('wax_oracle_snapshots', [{
-  project_id: 'alcor',
-  pair: 'WAXP/USD',
-  price: 0.0524,
-  change_24h: 2.1,
-  confidence: 99.2,
-  sources: 5,
-  captured_at: new Date().toISOString()
-}]);
+// Exemple: les snapshots oracle sont alimentés par les données réelles reçues ;
+// aucune valeur fabriquée n'est utilisée.
 
 // Exemple: lecture des projets
 const projects = await fetch(\`\${SUPABASE_URL}/rest/v1/wax_projects?select=*&order=name.asc\`, {

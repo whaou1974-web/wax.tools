@@ -13,10 +13,10 @@
         <div class="logo">W</div>
         <div>
           <h1>WAXP Toolkit - Outils indispensables</h1>
-          <p class="subtitle">Prototype local prêt à intégrer (Supabase + Claude) - 76 projets + 2 286 tokens WAX - 8 modules</p>
+          <p class="subtitle">Données publiques WAX (Alcor, Hyperion, AtomicAssets) - 791 projets + 2 286 tokens WAX - 8 modules</p>
         </div>
       </div>
-      <div class="badge"><span class="dot" id="globalDot"></span><span id="globalStatus">Mode local (données simulées)</span></div>
+      <div class="badge"><span class="dot" id="globalDot"></span><span id="globalStatus">Sources publiques actives</span></div>
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab-btn active" data-tab="overview">Vue d'ensemble</button>
@@ -82,14 +82,14 @@
     <section class="tab-panel active" id="overview">
       <div class="panel-header">
         <h2>Vue d'ensemble</h2>
-        <p>Ce tableau de bord montre les outils indispensables qui manquent le plus sur WAXP (ou qui ne sont pas standardisés) par rapport à Ethereum/Solana. Sélectionnez un projet WAX pour adapter les recommandations et les données de démo.</p>
+        <p>Ce tableau de bord montre les outils indispensables qui manquent le plus sur WAXP (ou qui ne sont pas standardisés) par rapport à Ethereum/Solana. Sélectionnez un projet WAX pour adapter les recommandations et les données publiques récentes.</p>
       </div>
 
       <div class="grid grid-4">
         <div class="card"><div class="metric-label">Modules</div><div class="metric">8</div><div class="delta up">791 projets · 2 286 tokens · + Intégration Claude/Supabase</div></div>
         <div class="card"><div class="metric-label">Projet ciblé</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovProject">Générique WAX</div><div class="delta" style="color:#9ec1ff;" id="ovCategory">Toutes catégories</div></div>
         <div class="card"><div class="metric-label">Besoins prioritaires</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovNeeds">Oracle, Indexeur</div><div class="delta down">Manques structurants</div></div>
-        <div class="card"><div class="metric-label">Statut</div><div class="metric" style="font-size:20px;margin-top:10px;">Prototype local</div><div class="delta" style="color:var(--accent2);">Prêt pour intégration API</div></div>
+        <div class="card"><div class="metric-label">Statut</div><div class="metric" style="font-size:20px;margin-top:10px;">Lecture seule</div><div class="delta" style="color:var(--accent2);">API publiques + Supabase optionnel</div></div>
       </div>
 
       <div class="grid grid-2 mt18">
@@ -114,7 +114,7 @@
       </div>
 
       <div class="note">
-        <strong>Important :</strong> Ce prototype fonctionne en local (HTML/JS). L'onglet <strong>Intégration Claude + Supabase</strong> fournit le schéma SQL, la config et les fonctions pour brancher une vraie base et utiliser Claude comme assistant d'analyse.
+        <strong>Important :</strong> Cette page lit des API publiques (Alcor, Hyperion, AtomicAssets, RPC WAX) sans rien signer. L'onglet <strong>Intégration Claude + Supabase</strong> fournit le schéma SQL, la config et les fonctions pour enregistrer des instantanés et utiliser Claude comme assistant d'analyse.
       </div>
     </section>
 
@@ -122,12 +122,12 @@
     <section class="tab-panel" id="oracle">
       <div class="panel-header">
         <h2>Oracle Prix & Données</h2>
-        <p>Simule un oracle (type Chainlink) qui fournit des prix fiables aux dApps. Sélectionnez un projet WAX pour mettre en avant ses paires/tokens pertinents.</p>
+        <p>Lit les prix publics Alcor et la variation WAX 24 h de CoinGecko. Aucune valeur n'est générée localement ; une paire sans prix est laissée vide.</p>
       </div>
       <div class="grid grid-4">
-        <div class="card"><div class="metric-label">Flux actifs</div><div class="metric" id="oracleFeeds">6</div><div class="delta up">Sources simulées: 5-7 nœuds/feed</div></div>
-        <div class="card"><div class="metric-label">Dernière mise à jour</div><div class="metric" style="font-size:22px;margin-top:10px;" id="oracleUpdated">—</div><div class="delta" style="color:#9ec1ff;">Heartbeat: 10s (démo)</div></div>
-        <div class="card"><div class="metric-label">Déviation max</div><div class="metric" id="oracleDev">0.42%</div><div class="delta up">Dans le seuil (&lt; 1%)</div></div>
+        <div class="card"><div class="metric-label">Paires disponibles</div><div class="metric" id="oracleFeeds">—</div><div class="delta up">Sources : Alcor / CoinGecko</div></div>
+        <div class="card"><div class="metric-label">Dernière mise à jour</div><div class="metric" style="font-size:22px;margin-top:10px;" id="oracleUpdated">—</div><div class="delta" style="color:#9ec1ff;">Actualisation à la demande</div></div>
+        <div class="card"><div class="metric-label">Variation 24 h max</div><div class="metric" id="oracleDev">—</div><div class="delta up">Sur les paires renseignées</div></div>
         <div class="card"><div class="metric-label">Projet suivi</div><div class="metric" style="font-size:20px;margin-top:10px;" id="oracleProject">Générique</div><div class="delta" style="color:#9ec1ff;" id="oracleToken">Token: WAXP</div></div>
       </div>
       <div class="card mt18">
@@ -139,34 +139,34 @@
           </div>
         </h3>
         <table>
-          <thead><tr><th>Paire</th><th>Prix</th><th>Variation 24h</th><th>Sources</th><th>Confiance</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Paire</th><th>Prix</th><th>Variation 24h</th><th>Source</th><th>Mis à jour</th><th>Statut</th></tr></thead>
           <tbody id="oracleTable"></tbody>
         </table>
-        <div class="status-line" id="oracleStatus">Prêt. Cliquez sur "Rafraîchir" pour simuler une mise à jour d'oracle.</div>
+        <div class="status-line" id="oracleStatus">Prix non chargés. Cliquez sur « Rafraîchir » pour interroger Alcor et CoinGecko.</div>
       </div>
     </section>
 
     <!-- INDEXER -->
     <section class="tab-panel" id="indexer">
       <div class="panel-header">
-        <h2>Indexeur & Requêtes (type The Graph / Subgraph)</h2>
-        <p>Interroge les données blockchain du projet sélectionné (transferts, NFTs, comptes, swaps). Dans une vraie intégration, ces requêtes cibleraient Hyperion/AtomicAssets ou un indexeur custom stocké dans Supabase.</p>
+        <h2>Indexeur & Requêtes (Hyperion / AtomicAssets)</h2>
+        <p>Interroge les données blockchain du projet sélectionné (transferts, NFTs, comptes, activité DEX) via des endpoints publics. Les lignes affichées proviennent uniquement des réponses reçues.</p>
       </div>
       <div class="split">
         <div class="card">
-          <h3>Éditeur de requête (démo)</h3>
+          <h3>Requêtes publiques (REST)</h3>
           <div class="field">
             <label for="queryTemplate">Modèle</label>
             <select id="queryTemplate">
               <option value="transfers">Transferts token du projet</option>
-              <option value="nfts">Mints / assets NFT liés</option>
+              <option value="nfts">Assets NFT détenus par le compte</option>
               <option value="accounts">Comptes les plus actifs</option>
-              <option value="swaps">Swaps / activité DEX</option>
+              <option value="swaps">Activité DEX Alcor (transferts avec mémo swap)</option>
             </select>
           </div>
           <div class="field">
-            <label for="queryInput">Requête (pseudo-GraphQL)</label>
-            <textarea id="queryInput"></textarea>
+            <label for="queryInput">Endpoint utilisé (lecture seule)</label>
+            <textarea id="queryInput" readonly></textarea>
           </div>
           <div class="row">
             <div class="field" style="margin-bottom:0;">
@@ -178,7 +178,7 @@
               <button class="btn secondary" id="saveQuerySupabase">Sauver requête (Supabase)</button>
             </div>
           </div>
-          <div class="status-line" id="queryStatus">Prêt. La requête est contextualisée au projet sélectionné.</div>
+          <div class="status-line" id="queryStatus">Prêt. Les requêtes utilisent des endpoints publics et affichent les données reçues.</div>
         </div>
         <div class="card">
           <h3>Résultats indexés <span class="muted" style="font-size:12px;" id="indexerProjectLabel"></span></h3>
@@ -188,7 +188,7 @@
           <div class="kpi-row">
             <div class="kpi"><div class="v" id="qTime">—</div><div class="k">Temps</div></div>
             <div class="kpi"><div class="v" id="qRows">0</div><div class="k">Lignes</div></div>
-            <div class="kpi"><div class="v" id="qSource">Mock index</div><div class="k">Source</div></div>
+            <div class="kpi"><div class="v" id="qSource">—</div><div class="k">Source</div></div>
           </div>
         </div>
       </div>
@@ -202,13 +202,13 @@
     <section class="tab-panel" id="lending">
       <div class="panel-header">
         <h2>Lending / Borrowing DeFi</h2>
-        <p>Maquette d'un marché de prêt (type Aave) adaptée au token du projet sélectionné. Utile pour évaluer le besoin DeFi d'un projet WAX.</p>
+        <p>Lecture seule : aucune API publique vérifiée ne fournit les marchés de prêt WAX. Les chiffres de marché sont laissés vides ; le calculateur utilise uniquement un prix Alcor réel.</p>
       </div>
       <div class="grid grid-4">
-        <div class="card"><div class="metric-label">TVL (simulé)</div><div class="metric" id="lendTvl">$2,450,000</div><div class="delta up">+3.2% / 24h</div></div>
-        <div class="card"><div class="metric-label">Total emprunté</div><div class="metric" id="lendBorrowed">$860,000</div><div class="delta" style="color:#9ec1ff;">Utilisation: 35%</div></div>
-        <div class="card"><div class="metric-label">APY dépôt (projet)</div><div class="metric" id="lendSupplyApy">4.8%</div><div class="delta up">Variable</div></div>
-        <div class="card"><div class="metric-label">APY emprunt (USDT)</div><div class="metric">7.9%</div><div class="delta down">Variable</div></div>
+        <div class="card"><div class="metric-label">TVL</div><div class="metric" id="lendTvl">—</div><div class="delta">Source publique non vérifiée</div></div>
+        <div class="card"><div class="metric-label">Total emprunté</div><div class="metric" id="lendBorrowed">—</div><div class="delta" style="color:#9ec1ff;">Non disponible</div></div>
+        <div class="card"><div class="metric-label">APY dépôt (projet)</div><div class="metric" id="lendSupplyApy">—</div><div class="delta">Non publié</div></div>
+        <div class="card"><div class="metric-label">APY emprunt (USDT)</div><div class="metric">—</div><div class="delta">Non publié</div></div>
       </div>
       <div class="split mt18">
         <div class="card">
@@ -219,22 +219,22 @@
           </table>
         </div>
         <div class="card">
-          <h3>Simulateur dépôt / emprunt</h3>
+          <h3>Calculateur (lecture seule)</h3>
           <div class="field"><label for="lendAction">Action</label><select id="lendAction"><option value="supply">Déposer (supply)</option><option value="borrow">Emprunter (borrow)</option></select></div>
           <div class="row">
             <div class="field"><label for="lendAsset">Actif</label><select id="lendAsset"></select></div>
             <div class="field"><label for="lendAmount">Montant</label><input id="lendAmount" type="number" min="0" step="any" value="1000" /></div>
           </div>
           <div class="actions">
-            <button class="btn" id="lendSubmit">Exécuter</button>
+            <button class="btn" id="lendSubmit">Calculer</button>
             <button class="btn secondary" id="lendReset">Réinitialiser</button>
-            <button class="btn secondary" id="saveLendingSupabase">Sauver position (Supabase)</button>
+            <button class="btn secondary" id="saveLendingSupabase">Sauver scénario (Supabase)</button>
           </div>
-          <div class="status-line" id="lendStatus">Entrez un montant pour simuler une opération de lending.</div>
+          <div class="status-line" id="lendStatus">Aucune transaction n'est envoyée. Le calcul utilise le prix Alcor disponible.</div>
           <div class="kpi-row">
-            <div class="kpi"><div class="v" id="walletProject">10,000</div><div class="k" id="walletProjectLabel">Wallet WAXP</div></div>
-            <div class="kpi"><div class="v" id="walletUSDT">500</div><div class="k">Wallet USDT</div></div>
-            <div class="kpi"><div class="v" id="healthFactor">∞</div><div class="k">Health factor (sim.)</div></div>
+            <div class="kpi"><div class="v" id="walletProject">—</div><div class="k" id="walletProjectLabel">Wallet (non connecté)</div></div>
+            <div class="kpi"><div class="v" id="walletUSDT">—</div><div class="k">Solde USDT (non connecté)</div></div>
+            <div class="kpi"><div class="v" id="healthFactor">—</div><div class="k">Health factor (non calculé)</div></div>
           </div>
         </div>
       </div>
@@ -244,28 +244,29 @@
     <section class="tab-panel" id="analytics">
       <div class="panel-header">
         <h2>Analytics On-Chain</h2>
-        <p>Dashboard d'analyse adapté au projet sélectionné (activité, volume, wallets, collections/pools). C'est la couche "Dune/Nansen-like" manquante sur WAX.</p>
+        <p>Données récentes lues depuis Hyperion, AtomicAssets et Alcor. Les compteurs sont limités à l'échantillon d'actions réellement reçu et clairement daté.</p>
       </div>
       <div class="grid grid-4">
-        <div class="card"><div class="metric-label">Comptes actifs (24h)</div><div class="metric" id="anUsers">48,210</div><div class="delta up" id="anUsersDelta">+6.1%</div></div>
-        <div class="card"><div class="metric-label">Transactions (24h)</div><div class="metric" id="anTx">1.92M</div><div class="delta up" id="anTxDelta">+2.4%</div></div>
-        <div class="card"><div class="metric-label">Volume (24h)</div><div class="metric" id="anVol">$184K</div><div class="delta down" id="anVolDelta">-4.8%</div></div>
-        <div class="card"><div class="metric-label">Signal risque</div><div class="metric" style="font-size:20px;margin-top:10px;" id="anRisk">Faible</div><div class="delta" style="color:#9ec1ff;" id="anRiskNote">Surveillance normale</div></div>
+        <div class="card"><div class="metric-label">Comptes actifs (24h, échantillon)</div><div class="metric" id="anUsers">—</div><div class="delta up" id="anUsersDelta">—</div></div>
+        <div class="card"><div class="metric-label">Actions (24h, échantillon)</div><div class="metric" id="anTx">—</div><div class="delta up" id="anTxDelta">—</div></div>
+        <div class="card"><div class="metric-label">Volume transferts (7j)</div><div class="metric" id="anVol">—</div><div class="delta down" id="anVolDelta">—</div></div>
+        <div class="card"><div class="metric-label">Statut token (Alcor)</div><div class="metric" style="font-size:20px;margin-top:10px;" id="anRisk">—</div><div class="delta" style="color:#9ec1ff;" id="anRiskNote">—</div></div>
       </div>
       <div class="split mt18">
-        <div class="card"><h3>Volume 7 jours (simulé)</h3><div class="bar-chart" id="dexChart"></div></div>
-        <div class="card"><h3>Transactions 7 jours (simulé)</h3><div class="bar-chart" id="txChart"></div></div>
+        <div class="card"><h3>Volume 7 jours (transferts Hyperion)</h3><div class="bar-chart" id="dexChart"></div></div>
+        <div class="card"><h3>Actions 7 jours (Hyperion)</h3><div class="bar-chart" id="txChart"></div></div>
       </div>
+      <div class="status-line" id="analyticsStatus">Données non chargées. Sélectionnez un projet pour interroger Hyperion et AtomicAssets.</div>
       <div class="grid grid-2 mt18">
         <div class="card">
-          <h3>Top entités (projet)</h3>
+          <h3>Top entités (transferts récents)</h3>
           <table>
-            <thead><tr><th>Entité</th><th>Volume</th><th>Activité</th><th>Variation</th></tr></thead>
+            <thead><tr><th>Entité</th><th>Montant</th><th>Transferts</th><th>Source</th></tr></thead>
             <tbody id="topEntities"></tbody>
           </table>
         </div>
         <div class="card">
-          <h3>Flux d'activité / alertes</h3>
+          <h3>Flux d'activité récent</h3>
           <ul class="list" id="walletFeed"></ul>
           <div class="actions">
             <button class="btn small" id="refreshFeed">Rafraîchir</button>
@@ -279,33 +280,33 @@
     <section class="tab-panel" id="bridge">
       <div class="panel-header">
         <h2>Bridge & Interopérabilité</h2>
-        <p>Simule un transfert cross-chain pour le token du projet. L'interopérabilité WAX est encore partielle (routes/UX/liquidité limitées selon les cas).</p>
+        <p>Vérification de destination en lecture seule : aucun transfert n'est exécuté ici. Les frais et délais ne sont affichés que s'ils sont publiés par un bridge vérifié, sinon ils restent vides.</p>
       </div>
       <div class="split">
         <div class="card">
-          <h3>Transfert cross-chain (simulation)</h3>
+          <h3>Vérification de destination (lecture seule)</h3>
           <div class="row">
             <div class="field"><label for="bridgeFrom">Depuis</label><select id="bridgeFrom"><option value="WAX">WAX</option><option value="Ethereum">Ethereum</option><option value="BNB Chain">BNB Chain</option><option value="Solana">Solana</option></select></div>
             <div class="field"><label for="bridgeTo">Vers</label><select id="bridgeTo"><option value="Ethereum">Ethereum</option><option value="WAX" selected>WAX</option><option value="BNB Chain">BNB Chain</option><option value="Solana">Solana</option></select></div>
           </div>
           <div class="row">
             <div class="field"><label for="bridgeAsset">Actif</label><select id="bridgeAsset"></select></div>
-            <div class="field"><label for="bridgeAmount">Montant</label><input id="bridgeAmount" type="number" min="0" step="any" value="250" /></div>
+            <div class="field"><label for="bridgeAmount">Montant prévu</label><input id="bridgeAmount" type="number" min="0" step="any" value="250" /></div>
           </div>
           <div class="field"><label for="bridgeAddr">Adresse / compte destination</label><input id="bridgeAddr" type="text" placeholder="ex: mywallet.wam ou 0x..." value="mywallet.wam" /></div>
           <div class="actions">
-            <button class="btn" id="bridgeSend">Simuler le transfert</button>
-            <button class="btn secondary" id="saveBridgeSupabase">Sauver transfert (Supabase)</button>
+            <button class="btn" id="bridgeSend">Vérifier la destination</button>
+            <button class="btn secondary" id="saveBridgeSupabase">Sauver vérification (Supabase)</button>
           </div>
-          <div class="status-line" id="bridgeStatus">Prêt. La simulation estime les frais et le temps de finalité.</div>
+          <div class="status-line" id="bridgeStatus">Aucun transfert n'est exécuté. Vérifiez toujours la route auprès du bridge officiel.</div>
         </div>
         <div class="card">
-          <h3>État des routes (pour <span id="bridgeProjectName">projet</span>)</h3>
+          <h3>Routes à confirmer (pour <span id="bridgeProjectName">projet</span>)</h3>
           <table>
-            <thead><tr><th>Route</th><th>Statut</th><th>Frais estimés</th><th>Temps</th></tr></thead>
+            <thead><tr><th>Route</th><th>Statut</th><th>Frais</th><th>Temps</th></tr></thead>
             <tbody id="bridgeRoutes"></tbody>
           </table>
-          <div class="note" style="margin-top:14px;"><strong>Besoin clé :</strong> une couche d'interopérabilité standard (messaging cross-chain, actifs unifiés, sécurité bridge) pour connecter WAX à la liquidité externe.</div>
+          <div class="note" style="margin-top:14px;"><strong>Besoin clé :</strong> une couche d'interopérabilité standard (messaging cross-chain, actifs unifiés, sécurité bridge) pour connecter WAX à la liquidité externe. Aucune adresse de bridge n'est garantie ici.</div>
         </div>
       </div>
     </section>
@@ -317,20 +318,20 @@
         <p>Checklist et diagnostic adaptés au projet sélectionné. Permet d'identifier les briques manquantes (oracle, indexeur, monitoring, audit) avant mise en production.</p>
       </div>
       <div class="grid grid-3">
-        <div class="card"><div class="metric-label">Santé projet</div><div class="metric" id="healthScore">72/100</div><div class="delta" style="color:var(--accent2);">Améliorable</div></div>
-        <div class="card"><div class="metric-label">Contrôles passés</div><div class="metric" id="checksPassed">6/9</div><div class="delta up">Suivi checklist</div></div>
-        <div class="card"><div class="metric-label">Dernier scan</div><div class="metric" style="font-size:22px;margin-top:10px;" id="lastScan">Jamais</div><div class="delta" style="color:#9ec1ff;">Scan local simulé</div></div>
+        <div class="card"><div class="metric-label">Santé projet</div><div class="metric" id="healthScore">—/100</div><div class="delta" style="color:var(--accent2);">Auto-évaluation locale</div></div>
+        <div class="card"><div class="metric-label">Contrôles cochés</div><div class="metric" id="checksPassed">0/9</div><div class="delta up">Selon vos réponses</div></div>
+        <div class="card"><div class="metric-label">Dernier scan</div><div class="metric" style="font-size:22px;margin-top:10px;" id="lastScan">Jamais</div><div class="delta" style="color:#9ec1ff;">Compte vérifié via RPC</div></div>
       </div>
       <div class="split mt18">
         <div class="card">
           <h3>Checklist sécurité / production</h3>
           <ul class="list" id="checklist"></ul>
           <div class="actions">
-            <button class="btn small" id="runScan">Lancer un scan local</button>
+            <button class="btn small" id="runScan">Lancer le scan</button>
             <button class="btn small secondary" id="resetChecks">Réinitialiser</button>
             <button class="btn small secondary" id="saveScanSupabase">Sauver scan (Supabase)</button>
           </div>
-          <div class="status-line" id="scanStatus">Le scan évalue la checklist et calcule un score de préparation.</div>
+          <div class="status-line" id="scanStatus">Cochez les contrôles puis lancez le scan. Le compte WAX est vérifié via RPC.</div>
         </div>
         <div class="card">
           <h3>Console de diagnostic</h3>
@@ -472,10 +473,11 @@
   </main>
 
   <footer>
-    WAXP Toolkit — prototype local pour visualiser et préparer l'intégration des outils manquants sur WAX (Oracle, Indexeur, Lending, Analytics, Bridge, Dev/Sécurité) avec Supabase + Claude.
+    WAXP Toolkit — lecture seule, données publiques WAX (Oracle, Indexeur, Lending, Analytics, Bridge, Dev/Sécurité) avec Supabase + Claude en option. Aucune transaction signée.
   </footer>
 
   <script src="js/wax-tokens.js"></script>
+  <script src="js/waxp-data.js"></script>
   <script src="js/waxp-toolkit.js"></script>
 </body>
 </html>
