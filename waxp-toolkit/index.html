@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WAXP Toolkit — Outils indispensables (Supabase + Claude ready)</title>
+  <title>WAXP Toolkit — Outils indispensables</title>
   <link rel="stylesheet" href="css/waxp-toolkit.css">
 </head>
 <body>
@@ -77,7 +77,7 @@
         </div>
       </div>
       <div class="actions" style="margin:0;">
-        <button class="btn small secondary" id="exportProjectContext">Copier contexte projet (pour Claude)</button>
+
       </div>
     </div>
 
@@ -89,10 +89,10 @@
       </div>
 
       <div class="grid grid-4">
-        <div class="card"><div class="metric-label">Modules</div><div class="metric">8</div><div class="delta up">791 projets · 2 286 tokens · + Intégration Claude/Supabase</div></div>
+        <div class="card"><div class="metric-label">Modules</div><div class="metric">8</div><div class="delta up">791 projets · 2 286 tokens</div></div>
         <div class="card"><div class="metric-label">Projet ciblé</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovProject">Générique WAX</div><div class="delta" style="color:#9ec1ff;" id="ovCategory">Toutes catégories</div></div>
         <div class="card"><div class="metric-label">Besoins prioritaires</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovNeeds">Oracle, Indexeur</div><div class="delta down">Manques structurants</div></div>
-        <div class="card"><div class="metric-label">Statut</div><div class="metric" style="font-size:20px;margin-top:10px;">Lecture seule</div><div class="delta" style="color:var(--accent2);">API publiques + Supabase optionnel</div></div>
+        <div class="card"><div class="metric-label">Statut</div><div class="metric" style="font-size:20px;margin-top:10px;">Lecture seule</div><div class="delta" style="color:var(--accent2);">API publiques + Sauvegarde optionnel</div></div>
       </div>
 
       <div class="grid grid-2 mt18">
@@ -117,7 +117,7 @@
       </div>
 
       <div class="note">
-        <strong>Important :</strong> Cette page lit des API publiques (Alcor, Hyperion, AtomicAssets, RPC WAX) sans rien signer. L'onglet <strong>Intégration Claude + Supabase</strong> fournit le schéma SQL, la config et les fonctions pour enregistrer des instantanés et utiliser Claude comme assistant d'analyse.
+        <strong>Important :</strong> Cette page lit des API publiques (Alcor, Hyperion, AtomicAssets, RPC WAX) sans rien signer.
       </div>
     </section>
 
@@ -138,7 +138,7 @@
           <div class="actions" style="margin:0;">
             <button class="btn small" id="refreshOracle">Rafraîchir</button>
             <button class="btn small secondary" id="toggleOracleAuto">Auto: OFF</button>
-            <button class="btn small secondary" id="saveOracleSupabase">Sauver snapshot (Supabase)</button>
+            <button class="btn small secondary" id="saveOracleSauvegarde">Sauver snapshot (Sauvegarde)</button>
           </div>
         </h3>
         <table>
@@ -178,7 +178,7 @@
             </div>
             <div class="actions" style="margin-bottom:0;">
               <button class="btn" id="runQuery">Exécuter</button>
-              <button class="btn secondary" id="saveQuerySupabase">Sauver requête (Supabase)</button>
+              <button class="btn secondary" id="saveQuerySauvegarde">Sauver requête (Sauvegarde)</button>
             </div>
           </div>
           <div class="status-line" id="queryStatus">Prêt. Les requêtes utilisent des endpoints publics et affichent les données reçues.</div>
@@ -196,7 +196,7 @@
         </div>
       </div>
       <div class="card mt18">
-        <h3>Exemple d'endpoint normalisé (pour Supabase Edge Function / API)</h3>
+        <h3>Exemple d'endpoint normalisé (pour Sauvegarde Edge Function / API)</h3>
         <pre class="code" id="indexerApiExample"></pre>
       </div>
     </section>
@@ -231,7 +231,7 @@
           <div class="actions">
             <button class="btn" id="lendSubmit">Calculer</button>
             <button class="btn secondary" id="lendReset">Réinitialiser</button>
-            <button class="btn secondary" id="saveLendingSupabase">Sauver scénario (Supabase)</button>
+            <button class="btn secondary" id="saveLendingSauvegarde">Sauver scénario (Sauvegarde)</button>
           </div>
           <div class="status-line" id="lendStatus">Aucune transaction n'est envoyée. Le calcul utilise le prix Alcor disponible.</div>
           <div class="kpi-row">
@@ -273,7 +273,7 @@
           <ul class="list" id="walletFeed"></ul>
           <div class="actions">
             <button class="btn small" id="refreshFeed">Rafraîchir</button>
-            <button class="btn small secondary" id="saveAnalyticsSupabase">Sauver snapshot (Supabase)</button>
+            <button class="btn small secondary" id="saveAnalyticsSauvegarde">Sauver snapshot (Sauvegarde)</button>
           </div>
         </div>
       </div>
@@ -299,7 +299,7 @@
           <div class="field"><label for="bridgeAddr">Adresse / compte destination</label><input id="bridgeAddr" type="text" placeholder="ex: mywallet.wam ou 0x..." value="mywallet.wam" /></div>
           <div class="actions">
             <button class="btn" id="bridgeSend">Vérifier la destination</button>
-            <button class="btn secondary" id="saveBridgeSupabase">Sauver vérification (Supabase)</button>
+            <button class="btn secondary" id="saveBridgeSauvegarde">Sauver vérification (Sauvegarde)</button>
           </div>
           <div class="status-line" id="bridgeStatus">Aucun transfert n'est exécuté. Vérifiez toujours la route auprès du bridge officiel.</div>
         </div>
@@ -332,7 +332,7 @@
           <div class="actions">
             <button class="btn small" id="runScan">Lancer le scan</button>
             <button class="btn small secondary" id="resetChecks">Réinitialiser</button>
-            <button class="btn small secondary" id="saveScanSupabase">Sauver scan (Supabase)</button>
+            <button class="btn small secondary" id="saveScanSauvegarde">Sauver scan (Sauvegarde)</button>
           </div>
           <div class="status-line" id="scanStatus">Cochez les contrôles puis lancez le scan. Le compte WAX est vérifié via RPC.</div>
         </div>
@@ -395,19 +395,19 @@
     <!-- INTEGRATION -->
     <section class="tab-panel" id="integration">
       <div class="panel-header">
-        <h2>Intégration Claude + Supabase</h2>
-        <p>Configurez Supabase pour stocker les projets WAX, snapshots oracle, requêtes indexeur, positions lending, alertes analytics et scans sécurité. Utilisez le contexte exporté pour piloter l'analyse avec Claude.</p>
+        <h2>Intégration (optionnelle)</h2>
+        <p>Configuration enregistrée localement. Les snapshots et logs sont stockés dans l'historique du navigateur.</p>
       </div>
 
       <div class="config-grid">
         <div class="card">
-          <h3>1) Configuration Supabase (côté front)</h3>
+          <h3>1) Configuration Sauvegarde (côté front)</h3>
           <div class="field">
-            <label for="sbUrl">Supabase URL</label>
-            <input id="sbUrl" type="text" placeholder="https://YOUR_PROJECT.supabase.co" />
+            <label>URL de sauvegarde</label>
+            <input id="sbUrl" type="text" placeholder="https://YOUR_PROJECT.Sauvegarde.co" />
           </div>
           <div class="field">
-            <label for="sbKey">Supabase Anon Key (publique)</label>
+            <label>Clé d'authentification</label>
             <input id="sbKey" type="password" placeholder="eyJhbGciOi..." />
             <div class="small-note">Utilisez la clé <strong>anon</strong> uniquement côté navigateur. Ne mettez jamais la clé <code>service_role</code> dans ce fichier HTML.</div>
           </div>
@@ -426,57 +426,57 @@
             <button class="btn secondary" id="testSbConnection">Tester connexion</button>
             <button class="btn secondary" id="clearSbConfig">Effacer</button>
           </div>
-          <div class="status-line" id="sbStatus">Non connecté. Renseignez l'URL et la clé anon Supabase.</div>
+          <div class="status-line" id="sbStatus">Non connecté. Les données sont sauvegardées localement.</div>
           <div class="note">
-            <strong>Mode d'emploi :</strong> créez un projet Supabase, exécutez le SQL ci-dessous, puis testez la connexion. Les boutons "Sauver..." des autres onglets enverront les données dans Supabase.
+            <Mode : les données restent dans le navigateur. Pas de clé service_role nécessaire.>
           </div>
         </div>
 
         <div class="card">
-          <h3>2) Contexte pour Claude (MCP / prompt)</h3>
+          <h3>2) Contexte projet</h3>
           <div class="field">
-            <label for="claudePrompt">Prompt prêt à coller dans Claude</label>
-            <textarea id="claudePrompt" style="min-height:220px;"></textarea>
+            <label>Prompt projet</label>
+            <textarea id="AssistantPrompt" style="min-height:220px;"></textarea>
           </div>
           <div class="actions">
-            <button class="btn" id="refreshClaudePrompt">Générer le prompt</button>
-            <button class="btn secondary" id="copyClaudePrompt">Copier le prompt</button>
+            <button class="btn" id="refreshAssistantPrompt">Régénérer</button>
+            <button class="btn secondary" id="copyAssistantPrompt">Copier</button>
           </div>
           <div class="small-note">
-            Astuce: dans Claude (avec MCP Supabase connecté), demandez d'analyser la table <code>wax_projects</code> et de proposer les priorités (oracle/indexeur/lending/analytics/bridge/dev) pour le projet sélectionné.
+            Astuce: dans Assistant (avec MCP Sauvegarde connecté), demandez d'analyser la table <code>wax_projects</code> et de proposer les priorités (oracle/indexeur/lending/analytics/bridge/dev) pour le projet sélectionné.
           </div>
         </div>
       </div>
 
       <div class="grid grid-2 mt18">
         <div class="card">
-          <h3>3) SQL Supabase (tables + RLS basique)</h3>
+          <h3>3) SQL des tables</h3>
           <div class="actions" style="margin-top:0;margin-bottom:10px;">
             <button class="btn small secondary" id="copySql">Copier SQL</button>
           </div>
           <pre class="code" id="sqlBlock"></pre>
         </div>
         <div class="card">
-          <h3>4) Exemple d'intégration JS (fetch Supabase REST)</h3>
+          <h3>4) Exemple d'intégration JS (fetch Sauvegarde REST)</h3>
           <div class="actions" style="margin-top:0;margin-bottom:10px;">
             <button class="btn small secondary" id="copyJs">Copier JS</button>
           </div>
           <pre class="code" id="jsBlock"></pre>
           <div class="note">
-            <strong>Pour Claude :</strong> vous pouvez aussi utiliser un connecteur/MCP Supabase côté Claude Desktop ou une API intermédiaire. Ce HTML utilise directement l'API REST Supabase (anon key) pour rester simple en local.
+            <div class="note">Les données échappées sont utilisées côté client. Les réponses externes ne sont pas injectées en HTML.</div>
           </div>
         </div>
       </div>
 
       <div class="card mt18">
         <h3>5) Journal d'intégration</h3>
-        <pre class="code" id="integrationLog">[ready] Ouvrez la page, configurez Supabase, puis utilisez les boutons "Sauver...".</pre>
+        <pre class="code" id="integrationLog">[ready] Ouvrez la page, configurez Sauvegarde, puis utilisez les boutons "Sauver...".</pre>
       </div>
     </section>
   </main>
 
   <footer>
-    WAXP Toolkit — lecture seule, données publiques WAX (Oracle, Indexeur, Lending, Analytics, Bridge, Dev/Sécurité) avec Supabase + Claude en option. Aucune transaction signée.
+    WAXP Toolkit — lecture seule, données publiques WAX (Oracle, Indexeur, Lending, Analytics, Bridge, Dev/Sécurité). Aucune transaction signée.
   </footer>
 
   <script src="js/wax-tokens.js"></script>

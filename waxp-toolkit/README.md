@@ -6,8 +6,8 @@ La page permet aussi de :
 - rechercher et sélectionner parmi **791 projets/émetteurs WAX** (projets connus + émetteurs de tokens) ;
 - explorer les **2 286 tokens WAX** du référentiel Alcor, avec filtres (vérifiés, non vérifiés, scam, avec prix) ;
 - rattacher **plusieurs tokens à un même projet** et choisir le token actif qui contextualise tous les modules ;
-- brancher Supabase (URL + anon key) et sauvegarder les instantanés, requêtes, scénarios de calcul et scans ;
-- générer un prompt Claude prêt à l'emploi et copier le contexte projet.
+- brancher Sauvegarde (URL + anon key) et sauvegarder les instantanés, requêtes, scénarios de calcul et scans ;
+- générer un prompt Assistant prêt à l'emploi et copier le contexte projet.
 
 ## Sources publiques utilisées
 
@@ -35,14 +35,14 @@ waxp-toolkit/
 │   ├── waxp-data.js                 # Couche de données publiques (Alcor, Hyperion, AtomicAssets, RPC)
 │   └── waxp-toolkit.js              # Logique applicative (onglets, projets, intégrations)
 └── sql/
-    └── supabase_schema.sql          # Schéma Supabase (tables, policies à restreindre, seeds projets + tokens)
+    └── Sauvegarde_schema.sql          # Schéma Sauvegarde (tables, policies à restreindre, seeds projets + tokens)
 ```
 
 ## Démarrage
 
 Ouvrez directement `index.html` dans un navigateur (Chrome/Edge/Firefox).
 
-Recommandé si vous utilisez Supabase : servez le dossier via un petit serveur HTTP local, par exemple avec Python :
+Recommandé si vous utilisez Sauvegarde : servez le dossier via un petit serveur HTTP local, par exemple avec Python :
 
 ```powershell
 cd "D:\open code\waxp-toolkit"
@@ -51,27 +51,27 @@ python -m http.server 8000
 
 Puis ouvrez `http://localhost:8000`.
 
-## Intégration Supabase (résumé)
+## Intégration Sauvegarde (résumé)
 
-1. Créez un projet sur https://supabase.com .
-2. Dans le SQL Editor, exécutez `sql/supabase_schema.sql`.
+1. Créez un projet sur https://Sauvegarde.com .
+2. Dans le SQL Editor, exécutez `sql/Sauvegarde_schema.sql`.
 3. Récupérez :
    - `Project URL`
    - `anon public key`
-4. Dans l'application, ouvrez la section **Intégration Claude + Supabase**.
+4. Dans l'application, ouvrez la section **Intégration Assistant + Sauvegarde**.
 5. Renseignez URL + clé anon, enregistrez, puis cliquez sur **Tester connexion**.
 6. Utilisez les boutons **Sauver...** dans les modules.
 
 > Ne mettez jamais la clé `service_role` dans le navigateur. Les policies SQL livrées sont minimales et doivent être restreintes en production.
 
-## Intégration Claude (résumé)
+## Intégration Assistant (résumé)
 
 1. Sélectionnez un projet WAX dans la barre de recherche.
-2. Section **Intégration Claude + Supabase** → bouton **Générer le prompt** puis **Copier le prompt**.
-3. Collez dans Claude (ou Claude Desktop avec connecteur MCP Supabase) pour :
+2. Section **Intégration Assistant + Sauvegarde** → bouton **Générer le prompt** puis **Copier le prompt**.
+3. Collez dans Assistant (ou Assistant Desktop avec connecteur MCP Sauvegarde) pour :
    - analyser le projet ;
    - proposer l'architecture Oracle/Indexeur/DeFi/Analytics ;
-   - générer les tables Supabase et les tâches de développement.
+   - générer les tables Sauvegarde et les tâches de développement.
 
 ## Fonctionnalités
 
@@ -79,7 +79,7 @@ Puis ouvrez `http://localhost:8000`.
 - Recherche/filtrage de 791 projets/émetteurs WAX et synchronisation du contexte.
 - Onglet **Tokens WAX** : 2 286 tokens, recherche par symbole/contrat/projet, filtres, bouton **Utiliser** pour charger un token dans tous les modules.
 - Sélecteur de token actif quand un projet possède plusieurs tokens (ex. Taco Swap, Alcor, WaxDAO).
-- Oracle : prix Alcor, variation 24 h WAX via CoinGecko, refresh manuel/auto, snapshot Supabase.
+- Oracle : prix Alcor, variation 24 h WAX via CoinGecko, refresh manuel/auto, snapshot Sauvegarde.
 - Indexeur : requêtes contextualisées (transferts, assets NFT, comptes actifs) avec Hyperion/AtomicAssets, sauvegarde.
 - Lending : marchés non publiés laissés vides, calculateur basé sur un prix Alcor réel, scénario sauvegardé.
 - Analytics : compteurs et volumes calculés à partir d'une échantillon réelle d'actions Hyperion et d'assets AtomicAssets.

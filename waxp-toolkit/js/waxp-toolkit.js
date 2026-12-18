@@ -318,7 +318,7 @@
       renderChecklist();
       updateScanScore();
       renderRecommendations();
-      refreshClaudePrompt();
+      refreshOracle();
     }
 
     function renderProjectMeta() {
@@ -361,8 +361,8 @@
       logIntegration(`Token actif: ${projectToken()} (${projectName()})`);
     });
     $('exportProjectContext').addEventListener('click', () => {
-      copyText(buildProjectContext(), 'Contexte projet copié pour Claude.');
-      setStatus('sbStatus', 'Contexte projet copié. Collez-le dans Claude.', true);
+      copyText(buildProjectContext(), 'Contexte projet copié pour Assistant.');
+      setStatus('sbStatus', 'Contexte projet copié.', true);
     });
 
     // =========================
@@ -457,9 +457,9 @@
       if (oracleAuto) { clearInterval(oracleAuto); oracleAuto = null; e.target.textContent='Auto: OFF'; setStatus('oracleStatus','Actualisation automatique désactivée.'); }
       else { refreshOracle(); oracleAuto = setInterval(refreshOracle, 30000); e.target.textContent='Auto: ON'; }
     });
-    $('saveOracleSupabase').addEventListener('click', async () => {
+    $('saveOracleSauvegarde').addEventListener('click', async () => {
       const payload = oracleData.map(f => ({ project_id: selectedProject?.id || 'wax-generic', pair: f.pair, price: Number.isFinite(f.price) ? f.price : null, change_24h: Number.isFinite(f.change) ? f.change : null, confidence: null, sources: (Number.isFinite(f.price) && f.price > 0) ? 1 : 0, captured_at: new Date().toISOString() }));
-      await supabaseInsert('oracle_snapshots', payload, 'oracleStatus', 'Snapshot oracle sauvegardé dans Supabase.');
+      await insertLocalSnapshot('oracle_snapshots', payload, 'oracleStatus');
     });
 
     // =========================
@@ -606,7 +606,7 @@
     }
     $('queryTemplate').addEventListener('change', () => { loadQueryTemplate(); runQuery(); });
     $('runQuery').addEventListener('click', runQuery);
-    $('saveQuerySupabase').addEventListener('click', async () => {
+    $('saveQuerySauvegarde').addEventListener('click', async () => {
       const payload = [{
         project_id: selectedProject?.id || 'wax-generic',
         project_name: projectName(),
@@ -615,7 +615,7 @@
         result_count: parseInt($('qRows').textContent || '0', 10),
         created_at: new Date().toISOString()
       }];
-      await supabaseInsert('indexer_queries', payload, 'queryStatus', 'Requête sauvegardée dans Supabase.');
+      await insertLocalSnapshot('indexer_queries', payload, 'queryStatus');
     });
 
     // =========================
@@ -684,7 +684,7 @@
       updateWalletUI();
       setStatus('lendStatus', 'Scénario réinitialisé. Aucune donnée de marché n\'est affichée.');
     });
-    $('saveLendingSupabase').addEventListener('click', async () => {
+    $('saveLendingSauvegarde').addEventListener('click', async () => {
       const payload = [{
         project_id: selectedProject?.id || 'wax-generic',
         wallet_project_balance: null,
@@ -694,7 +694,7 @@
         health_factor: null,
         created_at: new Date().toISOString()
       }];
-      await supabaseInsert('lending_positions', payload, 'lendStatus', 'Scénario lending sauvegardé dans Supabase.');
+      await insertLocalSnapshot('lending_positions', payload, 'lendStatus');
     });
 
     // ANALYTICS
@@ -868,7 +868,7 @@
       if ($('analyticsStatus')) setStatus('analyticsStatus', `Données reçues à ${nowTime()} : ${actions.length} actions (7 j, échantillon limité à 500), ${transfers.length} transfert(s) ${symNorm}, ${assets.length} asset(s) AtomicAssets.`, actions.length > 0);
     }
     $('refreshFeed').addEventListener('click', () => { renderAnalyticsForProject(); });
-    $('saveAnalyticsSupabase').addEventListener('click', async () => {
+    $('saveAnalyticsSauvegarde').addEventListener('click', async () => {
       const payload = [{
         project_id: selectedProject?.id || 'wax-generic',
         project_name: projectName(),
@@ -878,9 +878,9 @@
         risk: $('anRisk').textContent,
         captured_at: new Date().toISOString()
       }];
-      const res = await supabaseInsert('analytics_snapshots', payload, 'sbStatus', 'Snapshot analytics sauvegardé dans Supabase.');
-      if (res && res.ok) alert('Snapshot analytics sauvegardé dans Supabase.');
-      else if (res && res.error === 'missing_config') alert('Configurez Supabase dans l’onglet "Intégration Claude + Supabase" puis réessayez.');
+      const res = await insertLocalSnapshot('analytics_snapshots', payload, 'sbStatus');
+      if (res && res.ok) alert('Snapshot analytics sauvegardé dans Sauvegarde.');
+      else if (res && res.error === 'missing_config') alert('Configurez Sauvegarde dans l’onglet "Intégration Assistant + Sauvegarde" puis réessayez.');
     });
 
     // =========================
@@ -925,9 +925,9 @@
       setStatus('bridgeStatus', `Vérification ${from} → ${to} : ${amount} ${asset} pour ${projectName()} — ${detail}. Aucun transfert effectué ; confirmez frais et délais auprès du bridge officiel.`, verified === true);
       window._lastBridge = { project_id: selectedProject?.id || 'wax-generic', asset, amount, from_chain: from, to_chain: to, destination: addr, fee_estimate: null, eta: null, created_at: new Date().toISOString() };
     });
-    $('saveBridgeSupabase').addEventListener('click', async () => {
+    $('saveBridgeSauvegarde').addEventListener('click', async () => {
       if (!window._lastBridge) return setStatus('bridgeStatus', 'Aucune vérification à sauvegarder. Lancez d\'abord une vérification de destination.', false);
-      await supabaseInsert('bridge_transfers', [window._lastBridge], 'bridgeStatus', 'Vérification bridge sauvegardée dans Supabase.');
+      await insertLocalSnapshot('bridge_transfers', [window._lastBridge], 'bridgeStatus');
     });
 
     // DEV & SECURITY
@@ -1012,9 +1012,9 @@
       window._lastScan = { project_id: selectedProject?.id || 'wax-generic', project_name: projectName(), score, passed, total, created_at: new Date().toISOString() };
     });
     $('resetChecks').addEventListener('click', () => { renderChecklist(); updateScanScore(); $('lastScan').textContent='Jamais'; setStatus('scanStatus','Checklist réinitialisée.'); $('consoleOut').textContent='[init] Console réinitialisée.\n[info] Sélectionnez un projet puis lancez un scan.'; });
-    $('saveScanSupabase').addEventListener('click', async () => {
+    $('saveScanSauvegarde').addEventListener('click', async () => {
       if (!window._lastScan) return setStatus('scanStatus','Aucun scan à sauvegarder. Lancez un scan d\'abord.', false);
-      await supabaseInsert('security_scans', [window._lastScan], 'scanStatus', 'Scan sécurité sauvegardé dans Supabase.');
+      await insertLocalSnapshot('security_scans', [window._lastScan], 'scanStatus');
     });
 
     // =========================
@@ -1105,7 +1105,7 @@
     });
 
     // =========================
-    // SUPABASE INTEGRATION
+    // Sauvegarde INTEGRATION
     // =========================
     function getSbConfig() {
       return {
@@ -1118,8 +1118,8 @@
     function saveSbConfig() {
       const cfg = getSbConfig();
       localStorage.setItem('wax_toolkit_sb', JSON.stringify(cfg));
-      setStatus('sbStatus', 'Configuration Supabase enregistrée localement (localStorage).', true);
-      logIntegration('Config Supabase enregistrée localement.');
+      setStatus('sbStatus', 'Configuration Sauvegarde enregistrée localement (localStorage).', true);
+      logIntegration('Config Sauvegarde enregistrée localement.');
     }
     function loadSbConfig() {
       try {
@@ -1130,19 +1130,19 @@
         $('sbKey').value = cfg.key || '';
         $('sbSchema').value = cfg.schema || 'public';
         $('sbTablePrefix').value = cfg.prefix || 'wax_';
-        if (cfg.url) setStatus('sbStatus', 'Configuration Supabase chargée depuis localStorage.', true);
+        if (cfg.url) setStatus('sbStatus', 'Configuration Sauvegarde chargée depuis localStorage.', true);
       } catch(e) {}
     }
     function clearSbConfig() {
       localStorage.removeItem('wax_toolkit_sb');
       $('sbUrl').value=''; $('sbKey').value=''; $('sbSchema').value='public'; $('sbTablePrefix').value='wax_';
-      setStatus('sbStatus','Configuration Supabase effacée.');
-      logIntegration('Config Supabase effacée.');
+      setStatus('sbStatus','Configuration Sauvegarde effacée.');
+      logIntegration('Config Sauvegarde effacée.');
     }
-    async function supabaseInsert(table, rows, statusElId, successMsg) {
+    async function insertLocalInsert(table, rows, statusElId, successMsg) {
       const cfg = getSbConfig();
       if (!cfg.url || !cfg.key) {
-        setStatus(statusElId, 'Supabase non configuré. Allez dans l\'onglet "Intégration Claude + Supabase".', false);
+        setStatus(statusElId, 'Sauvegarde non configuré. Allez dans l\'onglet "Intégration Assistant + Sauvegarde".', false);
         logIntegration(`Échec sauvegarde ${table}: config manquante.`);
         return { ok:false, error:'missing_config' };
       }
@@ -1161,7 +1161,7 @@
         });
         if (!res.ok) {
           const txt = await res.text();
-          setStatus(statusElId, `Erreur Supabase (${res.status}): ${txt.slice(0,180)}`, false);
+          setStatus(statusElId, `Erreur Sauvegarde (${res.status}): ${txt.slice(0,180)}`, false);
           logIntegration(`Erreur insert ${fullTable}: ${res.status} ${txt.slice(0,200)}`);
           return { ok:false, status:res.status, error:txt };
         }
@@ -1169,7 +1169,7 @@
         logIntegration(`Insert OK -> ${fullTable} (${rows.length} ligne(s)).`);
         return { ok:true };
       } catch (e) {
-        setStatus(statusElId, `Erreur réseau Supabase: ${e.message}. (Si vous ouvrez en file://, utilisez un petit serveur local)`, false);
+        setStatus(statusElId, `Erreur réseau Sauvegarde: ${e.message}. (Si vous ouvrez en file://, utilisez un petit serveur local)`, false);
         logIntegration(`Erreur réseau ${fullTable}: ${e.message}`);
         return { ok:false, error:e.message };
       }
@@ -1183,15 +1183,15 @@
         const endpoint = `${cfg.url}/rest/v1/${cfg.prefix}projects?select=id&limit=1`;
         const res = await fetch(endpoint, { headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` } });
         if (res.ok) {
-          setStatus('sbStatus','Connexion Supabase OK (lecture table projets réussie).', true);
-          logIntegration('Test connexion Supabase: OK.');
-          $('globalStatus').textContent = 'Supabase connecté (prêt à sauvegarder)';
+          setStatus('sbStatus','Connexion Sauvegarde OK (lecture table projets réussie).', true);
+          logIntegration('Test connexion Sauvegarde: OK.');
+          $('globalStatus').textContent = 'Sauvegarde connecté (prêt à sauvegarder)';
           $('globalDot').style.background = 'var(--green)';
         } else {
           const txt = await res.text();
           setStatus('sbStatus',`Connexion atteinte mais erreur (${res.status}). Vérifiez SQL/RLS/tables. Détail: ${txt.slice(0,160)}`, false);
           logIntegration(`Test connexion: HTTP ${res.status} ${txt.slice(0,200)}`);
-          $('globalStatus').textContent = 'Supabase configuré (erreur de table/RLS)';
+          $('globalStatus').textContent = 'Sauvegarde configuré (erreur de table/RLS)';
           $('globalDot').style.background = 'var(--accent)';
         }
       } catch (e) {
@@ -1204,7 +1204,7 @@
     $('clearSbConfig').addEventListener('click', clearSbConfig);
 
     // =========================
-    // CLAUDE PROMPT + SQL + JS
+    // Assistant PROMPT + SQL + JS
     // =========================
     function buildProjectContext() {
       const p = selectedProject;
@@ -1219,13 +1219,13 @@
         `Site: ${p ? p.website : 'https://www.wax.io'}`,
         `Besoins prioritaires: ${(p?.needs || ['Oracle','Indexeur','Lending','Analytics','Bridge','Dev & Sécurité']).join(', ')}`,
         ``,
-        `Demande: analyse ce projet WAX et propose un plan d'implémentation concret pour combler les manques (oracle, indexeur/subgraph, lending, analytics, bridge, dev/sécurité), avec étapes techniques, tables Supabase, et risques.`
+        `Demande: analyse ce projet WAX et propose un plan d'implémentation concret pour combler les manques (oracle, indexeur/subgraph, lending, analytics, bridge, dev/sécurité), avec étapes techniques, tables Sauvegarde, et risques.`
       ];
       return lines.join('\n');
     }
-    function refreshClaudePrompt() {
+    function refreshOracleData() {
       const p = selectedProject;
-      $('claudePrompt').value =
+      $('AssistantPrompt').value =
 `Tu es un architecte blockchain + data. Analyse le projet WAX suivant et propose une implémentation concrète des outils manquants.
 
 Projet:
@@ -1240,17 +1240,17 @@ Projet:
 
 Objectif:
 1) Identifier les manques critiques (oracle, indexeur, lending, analytics, bridge, dev/sécurité).
-2) Proposer l'architecture (APIs WAX/Hyperion/AtomicAssets, indexeur, Supabase, front).
-3) Donner le schéma SQL Supabase (tables + RLS) et les endpoints/fonctions nécessaires.
+2) Proposer l'architecture (APIs WAX/Hyperion/AtomicAssets, indexeur, Sauvegarde, front).
+3) Donner le schéma SQL Sauvegarde (tables + RLS) et les endpoints/fonctions nécessaires.
 4) Donner un plan d'exécution par phases (MVP -> prod) avec risques.
 5) Générer les tâches prêtes à coder.
 
 Contexte: WAX a un bon fit gaming/NFT mais manque d'outils DeFi/data standards comparé à Ethereum/Solana.`;
     }
-    $('refreshClaudePrompt').addEventListener('click', () => { refreshClaudePrompt(); logIntegration('Prompt Claude régénéré.'); });
-    $('copyClaudePrompt').addEventListener('click', () => copyText($('claudePrompt').value, 'Prompt Claude copié.'));
+    $('refreshOracleData').addEventListener('click', () => { refreshOracleData(); logIntegration('Données régénérées.'); });
+    $('copyAssistantPrompt').addEventListener('click', () => copyText($('AssistantPrompt').value, 'Prompt Assistant copié.'));
 
-    const SQL_SCHEMA = `-- WAXP Toolkit schema (Supabase)
+    const SQL_SCHEMA = `-- WAXP Toolkit schema (Sauvegarde)
 -- Ajustez le préfixe wax_ si besoin.
 
 create table if not exists public.wax_projects (
@@ -4460,16 +4460,16 @@ insert into public.wax_tokens (id,symbol,contract,decimals,usd_price,score,trust
 ('','ZZWAX','agmxo.wam',4,0,0,false,false,null,'token-agmxo-wam')
 on conflict (id) do nothing;`;
 
-    const JS_EXAMPLE = `// Exemple: insertion dans Supabase via REST (depuis ce HTML)
-const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+    const JS_EXAMPLE = `// Exemple: insertion dans Sauvegarde via REST (depuis ce HTML)
+const Sauvegarde_URL = 'https://votre-projet.Sauvegarde.co';
+const Sauvegarde_ANON_KEY = 'YOUR_ANON_KEY';
 
 async function insertRows(table, rows) {
-  const res = await fetch(\`\${SUPABASE_URL}/rest/v1/\${table}\`, {
+  const res = await fetch(\`\${Sauvegarde_URL}/rest/v1/\${table}\`, {
     method: 'POST',
     headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': \`Bearer \${SUPABASE_ANON_KEY}\`,
+      'apikey': Sauvegarde_ANON_KEY,
+      'Authorization': \`Bearer \${Sauvegarde_ANON_KEY}\`,
       'Content-Type': 'application/json',
       'Prefer': 'return=minimal'
     },
@@ -4483,13 +4483,13 @@ async function insertRows(table, rows) {
 // aucune valeur fabriquée n'est utilisée.
 
 // Exemple: lecture des projets
-const projects = await fetch(\`\${SUPABASE_URL}/rest/v1/wax_projects?select=*&order=name.asc\`, {
-  headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': \`Bearer \${SUPABASE_ANON_KEY}\` }
+const projects = await fetch(\`\${Sauvegarde_URL}/rest/v1/wax_projects?select=*&order=name.asc\`, {
+  headers: { 'apikey': Sauvegarde_ANON_KEY, 'Authorization': \`Bearer \${Sauvegarde_ANON_KEY}\` }
 }).then(r => r.json());`;
 
     $('sqlBlock').textContent = SQL_SCHEMA;
     $('jsBlock').textContent = JS_EXAMPLE;
-    $('copySql').addEventListener('click', () => copyText(SQL_SCHEMA, 'SQL Supabase copié.'));
+    $('copySql').addEventListener('click', () => copyText(SQL_SCHEMA, 'SQL Sauvegarde copié.'));
     $('copyJs').addEventListener('click', () => copyText(JS_EXAMPLE, 'Exemple JS copié.'));
 
     // =========================
@@ -4507,7 +4507,7 @@ const projects = await fetch(\`\${SUPABASE_URL}/rest/v1/wax_projects?select=*&or
       renderChecklist();
       updateScanScore();
       renderRecommendations();
-      refreshClaudePrompt();
+      refreshOracleData();
       renderTokenPicker();
       renderProjectMeta();
       renderProjectPlan();
