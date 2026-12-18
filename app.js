@@ -30,7 +30,6 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
-  {at: "2026-12-18 23:45", text: "Swap WAX : dans les listes de tokens, 🟡 jaune = liquidité en WAX, 🟢 vert = liquidité avec DOVX, DOVF, DOVR, DOVS ou DOVH."},
   {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},
   {at: "2026-12-18 16:29", text: "Sécurité : les crawlers d'intelligence artificielle et les bots automatisés sont désormais bloqués ou défiés à l'entrée du site."},
   {at: "2026-12-18 11:35", text: "Nouvel outil WAXP Toolkit : 791 projets WAX, 2 286 tokens et 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité), avec recherche de projet et token actif. Données lues depuis Alcor, avec des sources publiques Hyperion, AtomicAssets et RPC pour les modules associés."},
