@@ -1,4 +1,4 @@
-﻿[
+[
   {"id":"dawn-of-victory","name":"Dawn of Victory","category":"GameFi","website":"https://dawnofvictory.io","tokens":[
     {"symbol":"DOVX","name":"DOV X","contract":"dovvaultfort","precision":4},
     {"symbol":"DOVF","name":"DOV Fuel","contract":"dovvaultfort","precision":4},
