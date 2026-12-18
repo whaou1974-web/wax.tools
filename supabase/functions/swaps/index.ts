@@ -33,7 +33,7 @@ const json = (req: Request, body: unknown, status = 200) =>
 
 const ACCOUNT = /^[a-z1-5.]{1,12}$/;
 const TX = /^[0-9a-f]{64}$/;
-const DEX_BY_CONTRACT: Record<string, string> = {"swap.alcor": "alcor", "swap.box": "defibox", "swap.taco": "taco"};
+const DEX_BY_CONTRACT: Record<string, string> = {"swap.alcor": "alcor", "swap.box": "defibox", "swap.taco": "taco", "alcordexmain": "alcormarket"};
 const HYPERION = ["https://api.waxsweden.org", "https://wax.eosusa.io"];
 
 // L'en-tête x-forwarded-for peut être forgé par un client : on n'en garde qu'une empreinte,

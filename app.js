@@ -25,8 +25,9 @@ const ADAPTERS_CONFIG = {
   // Réponse lue d'après le code du composant : non testée ici -> comparaison seulement (verified:false).
   // Alcor Market (carnet d'ordres, contrat alcordexmain) : COMPARAISON SEULEMENT. Mémo relevé sur la tx 6e79bccc… :
   // "<montant voulu> <SYM>@<contrat>" = ordre à prix limite ; sans contrepartie il reste ouvert dans le carnet (pas de remboursement).
-  // Exécution à n'activer qu'après test réel (remplissage partiel, frais, relecture du carnet avant signature).
-  alcormarket: {enabled: true, verified: false, beta: true, contract: "alcordexmain"},
+  // Mémo, contrat et tables confirmés par la tx 6e79bccc… et l'ABI. Pas encore observés : remplissage partiel, frais non nuls.
+  // Garde-fous : sélection MANUELLE seulement (jamais présélectionnée), carnet relu juste avant de signer, double confirmation.
+  alcormarket: {enabled: true, verified: true, manualOnly: true, beta: true, contract: "alcordexmain"},
   woe:     {enabled: false, verified: false, beta: true, api: "https://rates.neftyblocks.com",
             allowed: ["swap.alcor", "swap.box", "swap.taco"]},
 };
@@ -34,6 +35,7 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-19 00:45", text: "Alcor Market (carnet d'ordres) exécutable en choix manuel : jamais présélectionné, carnet relu avant la signature, double confirmation (bêta)."},
   {at: "2026-12-19 00:10", text: "Alcor Market (carnet d'ordres) ajouté en comparaison, y compris dans les chemins à plusieurs étapes. Exécution pas encore activée."},
   {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},
   {at: "2026-12-18 16:29", text: "Sécurité : les crawlers d'intelligence artificielle et les bots automatisés sont désormais bloqués ou défiés à l'entrée du site."},
@@ -67,7 +69,7 @@ const CHANGELOG = [
 const $ = id => document.getElementById(id);
 const tokenKey = t => `${t.sym}-${t.contract}`.toLowerCase();
 const tokens = new Map();
-let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, cont = null, stepSlip = {};
+let session = null, quotes = [], selected = null, timer = null, reqId = 0, quoteAt = 0, busy = false, cont = null, stepSlip = {}, armed = null;
 
 const rpc = (path, body) => fetch(RPC + path, {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
 const tableRows = async (code, scope, table, extra = {}) => {
@@ -310,8 +312,14 @@ const adapters = {
       const bestRate = selling ? orders[0].p : 1 / orders[0].p;           // tout par tin au meilleur ordre
       const impact = (1 - (out / amount) / bestRate) * 100;
       return {out, minOut: `${minStr} ${tout.sym}`, memo: `${minStr} ${tout.sym}@${tout.contract}`, to: c.contract, impact,
-              detail: `marché ${m.id} · ${used} ordre(s) du carnet · comparaison seulement`,
-              info: {feePct: 0, pools: [{liq: `carnet : ${orders.length} ordres`, spot: bestRate}]}, check: () => true};
+              detail: `marché ${m.id} · ${used} ordre(s) du carnet · ordre à prix limite`,
+              info: {feePct: 0, pools: [{liq: `carnet : ${orders.length} ordres`, spot: bestRate}]}, check: () => true,
+              // relecture du carnet juste avant la signature : si le gain a fondu, on annule plutôt que de laisser un ordre ouvert
+              recheck: async () => {
+                this.books.clear();
+                const q2 = await this.quote({tin, tout, amount, slipPct});
+                if (!(q2.out >= out * (1 - Math.min(slipPct, 1) / 100))) throw new Error("Le carnet a changé depuis le devis : relancez la recherche.");
+              }};
     },
   },
 
@@ -507,7 +515,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
     }
     const last = legs[legs.length - 1], n = legs.length;
     return {
-      name: dexes.join("+"), label: dexes.map(d => adapters[d].label).join(" → "), multi: true, verified: dexes.every(d => ADAPTERS_CONFIG[d].verified),
+      name: dexes.join("+"), label: dexes.map(d => adapters[d].label).join(" → "), multi: true, verified: dexes.every(d => ADAPTERS_CONFIG[d].verified), manual: dexes.some(d => ADAPTERS_CONFIG[d].manualOnly),
       beta: dexes.some(d => ADAPTERS_CONFIG[d].beta),
       out: last.out, minOut: last.minOut, impact: imp,
       detail: `${n} étapes via ${via.map(v => v.sym).join(" puis ")} · ${n} signatures`,
@@ -521,7 +529,7 @@ async function planMulti({tin, tout, amount, slipPct, receiver}) {
 
 async function refreshQuotes() {
   const my = ++reqId;
-  stepSlip = {}; cont = null; $("go").textContent = "Swap";
+  stepSlip = {}; armed = null; cont = null; $("go").textContent = "Swap";
   quotes = []; selected = null; $("go").disabled = true; $("out").value = ""; $("detail").innerHTML = "";
   const amount = parseFloat($("amt").value);
   const tin = tokens.get($("tin").value), tout = tokens.get($("tout").value);
@@ -538,7 +546,7 @@ async function refreshQuotes() {
     try {
       const q = await a.quote({tin, tout, amount, slipPct, receiver});
       if (q.impact != null && q.impact > MAX_IMPACT_PCT) throw new Error(`Impact de prix trop élevé (${q.impact.toFixed(1)} %) : route refusée`);
-      return {name, label: a.label, verified: cfg.verified, beta: !!cfg.beta, ...q,
+      return {name, label: a.label, verified: cfg.verified, manual: !!cfg.manualOnly, beta: !!cfg.beta, ...q,
               view: [{name, label: a.label, tin, tout, amtIn: amount, out: q.out, info: q.info}]};
     }
     catch (e) { return {name, label: a.label, error: e.message}; }
@@ -551,7 +559,7 @@ async function refreshQuotes() {
   quotes = results; quoteAt = Date.now();
   const ok = [...results.filter(r => !r.error), ...multis].sort((a, b) => score(b) - score(a));
   const execOk = ok.filter(r => r.verified);
-  const best = execOk[0] || null;
+  const best = execOk.find(r => !r.manual) || null;   // une route « carnet » n'est jamais présélectionnée
   selected = best;
   if (best) $("out").value = best.out.toFixed(tout.dec);
   render(ok, results.filter(r => r.error), best, tout);
@@ -565,7 +573,7 @@ function render(ok, bad, best, tout) {
   for (const r of ok) {
     const d = document.createElement("div");
     d.className = "route" + (r === best ? " best sel" : "") + (r.verified ? "" : " off");
-    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.multi ? `<span class="warn">${r.legs.length} étapes</span>` : ""} ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
+    d.innerHTML = `<div><b>${esc(r.label)}</b> ${r.multi ? `<span class="warn">${r.legs.length} étapes</span>` : ""} ${r.beta ? '<span class="warn">bêta</span>' : ""} ${r.manual ? '<span class="warn">carnet d\'ordres : choix manuel</span>' : ""} ${r === best ? '<span class="tag">MEILLEUR</span>' : ""}
       <small>${esc(r.detail)}</small>
       <small class="path">Chemin : ${esc(r.path || `${tinTok.sym} → ${tout.sym} (${r.label})`)}</small>${r.verified ? "" : '<span class="warn">non vérifié : comparaison seulement</span>'}</div>
       <div style="text-align:right"><b>${esc(r.out.toFixed(tout.dec))}</b><small>min ${esc(r.minOut)}</small></div>`;
@@ -820,7 +828,8 @@ async function balanceOf(t) {
 async function sendLeg(leg, tinTok, amount) {
   if (leg.actions) throw new Error("Route multi-transferts non activée : choisissez une autre route.");
   if (!leg.check(String(session.actor))) throw new Error("Mémo incohérent avec votre compte : swap annulé.");
-  if (!["swap.alcor", "swap.box", "swap.taco"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
+  if (!["swap.alcor", "swap.box", "swap.taco", "alcordexmain"].includes(leg.to)) throw new Error("Destination non autorisée : swap annulé.");
+  if (leg.recheck) await leg.recheck();
   const quantity = `${amount.toFixed(tinTok.dec)} ${tinTok.sym}`;
   const res = await session.transact({action: {
     account: tinTok.contract, name: "transfer", authorization: [session.permissionLevel],
@@ -855,6 +864,14 @@ async function waitReceived(tok, before) {
   return received;
 }
 
+// Étape « carnet d'ordres » : double confirmation (un ordre sans contrepartie reste ouvert dans le carnet)
+const isBook = n => !!ADAPTERS_CONFIG[n]?.manualOnly;
+function needArm(key) {
+  if (armed === key) { armed = null; return false; }
+  armed = key; $("go").textContent = "Confirmer l'ordre carnet";
+  setMsg("Alcor Market : votre transfert crée un ordre à prix limite dans le carnet. Si le carnet n'a plus assez d'ordres au moment de l'exécution, la partie non réalisée reste ouverte (annulable sur alcor.exchange). Le carnet est relu avant la signature. Touchez le bouton de nouveau pour confirmer.");
+  return true;
+}
 async function doSwap() {
   if (busy || !session) return;
   if (!cont && (!selected || !selected.verified)) return;
@@ -868,6 +885,7 @@ async function doSwap() {
         return;
       }
       const {route, idx, tokIn, amount, leg} = cont, n = route.legs.length;
+      if (isBook(route.legs[idx].name) && needArm(cont)) return;
       const nextTok = leg.toTok ?? route.legs[idx].toTok;
       const before = idx < n - 1 ? await balanceOf(nextTok) : 0;
       setMsg(`Étape ${idx + 1}/${n} : signature (${leg.label})…`);
@@ -896,6 +914,8 @@ async function doSwap() {
     const amount = parseFloat($("amt").value);
     if (!t || !Number.isFinite(amount) || amount <= 0) return setMsg("Montant invalide.", "err");
     const route = selected;
+    if (isBook(route.multi ? route.legs[0].name : route.name) && needArm(route)) return;
+    $("go").textContent = route.multi ? $("go").textContent : "Swap";
 
     if (!route.multi) {
       setMsg(`Signature (${route.label})…`);

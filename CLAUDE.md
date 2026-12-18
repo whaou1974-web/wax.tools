@@ -17,7 +17,7 @@ Site statique (https://waxtools.vercel.app/) d'outils pour la blockchain WAX, h�
 
 ## Onglets et boutons
 
-- `#swap` « Swap WAX » (page d'accueil) : agrégateur Alcor, Defibox et Taco, routes en 1 à 3 étapes, signature dans Anchor ou Cloud Wallet.
+- `#swap` « Swap WAX » (page d'accueil) : agrégateur Alcor (V2), Defibox, Taco et Alcor Market (carnet d'ordres `alcordexmain`, choix manuel uniquement, double confirmation, carnet relu avant signature), routes en 1 à 3 étapes, signature dans Anchor ou Cloud Wallet.
 - « Fiat swap » : lien vers `/fiatswap/` (page séparée, son style est global et entrerait en conflit avec celui de l'accueil).
 - « Exchange multi-projets WAX » : lien vers `/exchange/`.
 - « WAXP Toolkit » : lien vers `/waxp-toolkit/` (page séparée, son style ne doit pas entrer en conflit avec l'accueil).
