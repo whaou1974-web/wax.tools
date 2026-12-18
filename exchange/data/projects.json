@@ -1,10 +1,10 @@
 ﻿[
   {"id":"dawn-of-victory","name":"Dawn of Victory","category":"GameFi","website":"https://dawnofvictory.io","tokens":[
-    {"symbol":"DOVX","name":"DOV X","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVF","name":"DOV Fuel","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVR","name":"DOV Repair","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVH","name":"DOV Health","contract":"dovtokenxxxx","precision":4},
-    {"symbol":"DOVS","name":"DOV Supply","contract":"dovtokenxxxx","precision":4}
+    {"symbol":"DOVX","name":"DOV X","contract":"dovvaultfort","precision":4},
+    {"symbol":"DOVF","name":"DOV Fuel","contract":"dovvaultfort","precision":4},
+    {"symbol":"DOVR","name":"DOV Repair","contract":"dovvaultfort","precision":4},
+    {"symbol":"DOVH","name":"DOV Health","contract":"dovvaultfort","precision":4},
+    {"symbol":"DOVS","name":"DOV Supply","contract":"dovvaultfort","precision":4}
   ]},
   {"id":"alien-worlds","name":"Alien Worlds","category":"GameFi","website":"https://alienworlds.io","tokens":[
     {"symbol":"TLM","name":"Trilium","contract":"alien.worlds","precision":4}
@@ -33,7 +33,7 @@
     {"symbol":"KUMA","name":"Kuma","contract":"kumatokenxxx","precision":4}
   ]},
   {"id":"novopangea","name":"Novopangea","category":"GameFi","website":"https://novopangea.io","tokens":[
-    {"symbol":"NOVO","name":"Novo","contract":"novotoken.gm","precision":4}
+    {"symbol":"NOVO","name":"Novo","contract":"tokens.novo","precision":4}
   ]},
   {"id":"dungeon-master","name":"Dungeon Master","category":"GameFi","website":"https://dungeonmaster.io","tokens":[
     {"symbol":"DMT","name":"DMT","contract":"dungeonmaster","precision":4}
@@ -72,7 +72,7 @@
     {"symbol":"LUDIO","name":"Ludio","contract":"clashdometkn","precision":4}
   ]},
   {"id":"green-rabbit","name":"Green Rabbit","category":"GameFi","website":"https://greenrabbitgame.io","tokens":[
-    {"symbol":"SHELL","name":"Shell","contract":"token.green","precision":4}
+    {"symbol":"SHELL","name":"Shell","contract":"token.gr","precision":4}
   ]},
   {"id":"starship","name":"StarShip","category":"GameFi","website":"https://starship.game","tokens":[
     {"symbol":"STAR","name":"Star","contract":"starshipgame","precision":4}
