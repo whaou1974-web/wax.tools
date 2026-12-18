@@ -27,16 +27,17 @@
     {"symbol":"BRWL","name":"Brawler","contract":"brawlertoken","precision":4}
   ]},
   {"id":"rplanet","name":"R-Planet","category":"GameFi","website":"https://rplanet.io","tokens":[
-    {"symbol":"AETHER","name":"Aether","contract":"token.aether","precision":4}
+    {"symbol":"AETHER","name":"Aether","contract":"e.rplanet","precision":4}
   ]},
   {"id":"kryptokumas","name":"KryptoKumas","category":"GameFi/NFT","website":"https://kryptokumas.com","tokens":[
-    {"symbol":"KUMA","name":"Kuma","contract":"kumatokenxxx","precision":4}
+    {"symbol":"KUMA","name":"Kuma","contract":"","precision":4,"verified":false,"note":"Aucun contrat WAX KUMA vérifié (absent d'Alcor/Hyperion)."}
   ]},
   {"id":"novopangea","name":"Novopangea","category":"GameFi","website":"https://novopangea.io","tokens":[
     {"symbol":"NOVO","name":"Novo","contract":"tokens.novo","precision":4}
   ]},
-  {"id":"defi-mining","name":"DeFi Mining","category":"GameFi","tokens":[
-    {"symbol":"DMT","name":"DMT","contract":"defiminingtf","precision":4}
+  {"id":"defi-mining","name":"DeFi Mining","category":"GameFi","website":"https://defimining.io","tokens":[
+    {"symbol":"DMT","name":"DMT","contract":"defiminingtf","precision":4},
+    {"symbol":"DME","name":"DME","contract":"defiminingtf","precision":4}
   ]},
   {"id":"pixel-journey","name":"Pixel Journey","category":"GameFi/NFT","website":"https://pixeljourney.xyz","tokens":[
     {"symbol":"PXJ","name":"Pixel Journey","contract":"pixeljourney","precision":4}
@@ -54,13 +55,13 @@
     {"symbol":"MSOURCE","name":"Metasource","contract":"msourcetoken","precision":4}
   ]},
   {"id":"mocean","name":"M.Ocean","category":"GameFi","website":"https://mocean.game","tokens":[
-    {"symbol":"OCEAN","name":"Ocean","contract":"oceantoken.gm","precision":4}
+    {"symbol":"OCEAN","name":"Ocean","contract":"","precision":4,"verified":false,"note":"Aucun contrat WAX OCEAN vérifié (absent d'Alcor/Hyperion)."}
   ]},
   {"id":"skatecoin","name":"Skatecoin","category":"GameFi","website":"https://www.skatecoin.io","tokens":[
     {"symbol":"SKATE","name":"Skatecoin","contract":"skatecoinwax","precision":8}
   ]},
   {"id":"metaminecraft","name":"MetaMinecraft","category":"GameFi","website":"https://metaminecraft.world","tokens":[
-    {"symbol":"MCW","name":"MetaMinecraft","contract":"metaminecraft","precision":4}
+    {"symbol":"MCW","name":"MetaMinecraft","contract":"","precision":4,"verified":false,"note":"Aucun contrat WAX MCW vérifié (absent d'Alcor/Hyperion)."}
   ]},
   {"id":"galaxy-coins","name":"Galaxy Coins","category":"GameFi","website":"https://galaxycoins.io","tokens":[
     {"symbol":"GCOIN","name":"Galaxy Coin","contract":"galaxycoins1","precision":4}
@@ -81,6 +82,6 @@
     {"symbol":"DUST","name":"Dust","contract":"niftywizards","precision":4}
   ]},
   {"id":"battleminers","name":"BattleMiners","category":"GameFi","website":"https://battleminers.io","tokens":[
-    {"symbol":"BTLM","name":"BattleMiners","contract":"btlm.token","precision":4}
+    {"symbol":"BTLM","name":"BattleMiners","contract":"","precision":4,"verified":false,"note":"Pas de token BTLM sur WAX; BattleMiners utilise NBMACT/NBMCON/NBMFUS/NBMMIN (contrat battleminers)."}
   ]}
 ]

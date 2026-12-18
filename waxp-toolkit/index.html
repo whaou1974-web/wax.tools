@@ -1,0 +1,482 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WAXP Toolkit — Outils indispensables (Supabase + Claude ready)</title>
+  <link rel="stylesheet" href="css/waxp-toolkit.css">
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="logo">W</div>
+        <div>
+          <h1>WAXP Toolkit - Outils indispensables</h1>
+          <p class="subtitle">Prototype local prêt à intégrer (Supabase + Claude) - 76 projets + 2 286 tokens WAX - 8 modules</p>
+        </div>
+      </div>
+      <div class="badge"><span class="dot" id="globalDot"></span><span id="globalStatus">Mode local (données simulées)</span></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="overview">Vue d'ensemble</button>
+      <button class="tab-btn" data-tab="tokens">Tokens WAX</button>
+      <button class="tab-btn" data-tab="oracle">Oracle Prix</button>
+      <button class="tab-btn" data-tab="indexer">Indexeur / Requêtes</button>
+      <button class="tab-btn" data-tab="lending">Lending DeFi</button>
+      <button class="tab-btn" data-tab="analytics">Analytics</button>
+      <button class="tab-btn" data-tab="bridge">Bridge / Interop</button>
+      <button class="tab-btn" data-tab="devtools">Dev & Sécurité</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PROJECT SELECTOR -->
+    <div class="card" style="margin-bottom:18px;">
+      <h3 style="margin-bottom:10px;">Projet WAX ciblé <span class="muted" style="font-size:12px;font-weight:500;">(recherche utilisée par tous les onglets)</span></h3>
+      <div class="project-bar" style="margin:0; padding:0; border:none; background:transparent;">
+        <div class="field">
+          <label for="projectSearch">Rechercher un projet (nom, catégorie, token, type)</label>
+          <input id="projectSearch" type="text" placeholder="Ex: Alcor, Alien Worlds, TLM, WAXUSDC, gkniftyheads, DeFi, wallet..." />
+        </div>
+        <div class="field" style="max-width:260px;">
+          <label for="projectCategory">Catégorie</label>
+          <select id="projectCategory">
+            <option value="all">Toutes</option>
+            <option value="GameFi">GameFi</option>
+            <option value="DeFi">DeFi</option>
+            <option value="NFT">NFT</option>
+            <option value="Infrastructure">Infrastructure</option>
+            <option value="DAO/DeFi">DAO/DeFi</option>
+            <option value="GameFi/NFT">GameFi/NFT</option>
+            <option value="Infrastructure/GameFi">Infrastructure/GameFi</option>
+            <option value="Oracle">Oracle</option>
+            <option value="Analytics">Analytics</option>
+            <option value="Outils">Outils</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Token">Token</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button class="btn small secondary" id="clearProject">Réinitialiser</button>
+        </div>
+      </div>
+      <div class="project-results" id="projectResults"></div>
+      <div class="project-meta" id="projectMeta"></div>
+    </div>
+
+    <div class="selected-banner" id="selectedBanner">
+      <div>
+        <strong>Projet sélectionné :</strong> <span id="selectedProjectName">Aucun (mode générique WAX)</span> <span class="muted" id="selectedProjectInfo"></span>
+        <div class="token-picker" id="tokenPicker" style="display:none;margin-top:8px;">
+          <label for="projectTokenSelect" class="muted" style="font-size:12px;">Token à analyser</label>
+          <select id="projectTokenSelect" class="token-select" style="margin-left:8px;min-width:180px;"></select>
+        </div>
+      </div>
+      <div class="actions" style="margin:0;">
+        <button class="btn small secondary" id="exportProjectContext">Copier contexte projet (pour Claude)</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="tab-panel active" id="overview">
+      <div class="panel-header">
+        <h2>Vue d'ensemble</h2>
+        <p>Ce tableau de bord montre les outils indispensables qui manquent le plus sur WAXP (ou qui ne sont pas standardisés) par rapport à Ethereum/Solana. Sélectionnez un projet WAX pour adapter les recommandations et les données de démo.</p>
+      </div>
+
+      <div class="grid grid-4">
+        <div class="card"><div class="metric-label">Modules</div><div class="metric">8</div><div class="delta up">791 projets · 2 286 tokens · + Intégration Claude/Supabase</div></div>
+        <div class="card"><div class="metric-label">Projet ciblé</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovProject">Générique WAX</div><div class="delta" style="color:#9ec1ff;" id="ovCategory">Toutes catégories</div></div>
+        <div class="card"><div class="metric-label">Besoins prioritaires</div><div class="metric" style="font-size:20px;margin-top:10px;" id="ovNeeds">Oracle, Indexeur</div><div class="delta down">Manques structurants</div></div>
+        <div class="card"><div class="metric-label">Statut</div><div class="metric" style="font-size:20px;margin-top:10px;">Prototype local</div><div class="delta" style="color:var(--accent2);">Prêt pour intégration API</div></div>
+      </div>
+
+      <div class="grid grid-2 mt18">
+        <div class="card">
+          <h3>État des briques essentielles sur WAXP</h3>
+          <table>
+            <thead><tr><th>Outil indispensable</th><th>Référence</th><th>État sur WAX</th></tr></thead>
+            <tbody>
+              <tr><td>Oracle décentralisé (prix/données)</td><td>Chainlink</td><td><span class="pill red">Manquant / non standard</span></td></tr>
+              <tr><td>Indexeur & subgraphs</td><td>The Graph</td><td><span class="pill red">Non standardisé</span></td></tr>
+              <tr><td>Lending / Borrowing mature</td><td>Aave / Compound</td><td><span class="pill red">Peu mature</span></td></tr>
+              <tr><td>Analytics on-chain (dashboards)</td><td>Dune / Nansen</td><td><span class="pill orange">Limité</span></td></tr>
+              <tr><td>Interopérabilité cross-chain avancée</td><td>LayerZero / Wormhole</td><td><span class="pill orange">Partiel</span></td></tr>
+              <tr><td>Outillage dev / sécurité / audit</td><td>Stacks EVM/Solana</td><td><span class="pill orange">Plus niche</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Plan d'action pour le projet sélectionné</h3>
+          <ul class="list" id="projectPlan"></ul>
+        </div>
+      </div>
+
+      <div class="note">
+        <strong>Important :</strong> Ce prototype fonctionne en local (HTML/JS). L'onglet <strong>Intégration Claude + Supabase</strong> fournit le schéma SQL, la config et les fonctions pour brancher une vraie base et utiliser Claude comme assistant d'analyse.
+      </div>
+    </section>
+
+    <!-- ORACLE -->
+    <section class="tab-panel" id="oracle">
+      <div class="panel-header">
+        <h2>Oracle Prix & Données</h2>
+        <p>Simule un oracle (type Chainlink) qui fournit des prix fiables aux dApps. Sélectionnez un projet WAX pour mettre en avant ses paires/tokens pertinents.</p>
+      </div>
+      <div class="grid grid-4">
+        <div class="card"><div class="metric-label">Flux actifs</div><div class="metric" id="oracleFeeds">6</div><div class="delta up">Sources simulées: 5-7 nœuds/feed</div></div>
+        <div class="card"><div class="metric-label">Dernière mise à jour</div><div class="metric" style="font-size:22px;margin-top:10px;" id="oracleUpdated">—</div><div class="delta" style="color:#9ec1ff;">Heartbeat: 10s (démo)</div></div>
+        <div class="card"><div class="metric-label">Déviation max</div><div class="metric" id="oracleDev">0.42%</div><div class="delta up">Dans le seuil (&lt; 1%)</div></div>
+        <div class="card"><div class="metric-label">Projet suivi</div><div class="metric" style="font-size:20px;margin-top:10px;" id="oracleProject">Générique</div><div class="delta" style="color:#9ec1ff;" id="oracleToken">Token: WAXP</div></div>
+      </div>
+      <div class="card mt18">
+        <h3>Flux de prix (feeds)
+          <div class="actions" style="margin:0;">
+            <button class="btn small" id="refreshOracle">Rafraîchir</button>
+            <button class="btn small secondary" id="toggleOracleAuto">Auto: OFF</button>
+            <button class="btn small secondary" id="saveOracleSupabase">Sauver snapshot (Supabase)</button>
+          </div>
+        </h3>
+        <table>
+          <thead><tr><th>Paire</th><th>Prix</th><th>Variation 24h</th><th>Sources</th><th>Confiance</th><th>Statut</th></tr></thead>
+          <tbody id="oracleTable"></tbody>
+        </table>
+        <div class="status-line" id="oracleStatus">Prêt. Cliquez sur "Rafraîchir" pour simuler une mise à jour d'oracle.</div>
+      </div>
+    </section>
+
+    <!-- INDEXER -->
+    <section class="tab-panel" id="indexer">
+      <div class="panel-header">
+        <h2>Indexeur & Requêtes (type The Graph / Subgraph)</h2>
+        <p>Interroge les données blockchain du projet sélectionné (transferts, NFTs, comptes, swaps). Dans une vraie intégration, ces requêtes cibleraient Hyperion/AtomicAssets ou un indexeur custom stocké dans Supabase.</p>
+      </div>
+      <div class="split">
+        <div class="card">
+          <h3>Éditeur de requête (démo)</h3>
+          <div class="field">
+            <label for="queryTemplate">Modèle</label>
+            <select id="queryTemplate">
+              <option value="transfers">Transferts token du projet</option>
+              <option value="nfts">Mints / assets NFT liés</option>
+              <option value="accounts">Comptes les plus actifs</option>
+              <option value="swaps">Swaps / activité DEX</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="queryInput">Requête (pseudo-GraphQL)</label>
+            <textarea id="queryInput"></textarea>
+          </div>
+          <div class="row">
+            <div class="field" style="margin-bottom:0;">
+              <label for="queryLimit">Limite</label>
+              <select id="queryLimit"><option value="5">5</option><option value="10">10</option></select>
+            </div>
+            <div class="actions" style="margin-bottom:0;">
+              <button class="btn" id="runQuery">Exécuter</button>
+              <button class="btn secondary" id="saveQuerySupabase">Sauver requête (Supabase)</button>
+            </div>
+          </div>
+          <div class="status-line" id="queryStatus">Prêt. La requête est contextualisée au projet sélectionné.</div>
+        </div>
+        <div class="card">
+          <h3>Résultats indexés <span class="muted" style="font-size:12px;" id="indexerProjectLabel"></span></h3>
+          <div style="overflow:auto;">
+            <table><thead id="resultHead"></thead><tbody id="resultBody"></tbody></table>
+          </div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="v" id="qTime">—</div><div class="k">Temps</div></div>
+            <div class="kpi"><div class="v" id="qRows">0</div><div class="k">Lignes</div></div>
+            <div class="kpi"><div class="v" id="qSource">Mock index</div><div class="k">Source</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card mt18">
+        <h3>Exemple d'endpoint normalisé (pour Supabase Edge Function / API)</h3>
+        <pre class="code" id="indexerApiExample"></pre>
+      </div>
+    </section>
+
+    <!-- LENDING -->
+    <section class="tab-panel" id="lending">
+      <div class="panel-header">
+        <h2>Lending / Borrowing DeFi</h2>
+        <p>Maquette d'un marché de prêt (type Aave) adaptée au token du projet sélectionné. Utile pour évaluer le besoin DeFi d'un projet WAX.</p>
+      </div>
+      <div class="grid grid-4">
+        <div class="card"><div class="metric-label">TVL (simulé)</div><div class="metric" id="lendTvl">$2,450,000</div><div class="delta up">+3.2% / 24h</div></div>
+        <div class="card"><div class="metric-label">Total emprunté</div><div class="metric" id="lendBorrowed">$860,000</div><div class="delta" style="color:#9ec1ff;">Utilisation: 35%</div></div>
+        <div class="card"><div class="metric-label">APY dépôt (projet)</div><div class="metric" id="lendSupplyApy">4.8%</div><div class="delta up">Variable</div></div>
+        <div class="card"><div class="metric-label">APY emprunt (USDT)</div><div class="metric">7.9%</div><div class="delta down">Variable</div></div>
+      </div>
+      <div class="split mt18">
+        <div class="card">
+          <h3>Marchés</h3>
+          <table>
+            <thead><tr><th>Actif</th><th>APY dépôt</th><th>APY emprunt</th><th>Liquidité</th><th>Collatéral</th></tr></thead>
+            <tbody id="lendingMarkets"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Simulateur dépôt / emprunt</h3>
+          <div class="field"><label for="lendAction">Action</label><select id="lendAction"><option value="supply">Déposer (supply)</option><option value="borrow">Emprunter (borrow)</option></select></div>
+          <div class="row">
+            <div class="field"><label for="lendAsset">Actif</label><select id="lendAsset"></select></div>
+            <div class="field"><label for="lendAmount">Montant</label><input id="lendAmount" type="number" min="0" step="any" value="1000" /></div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="lendSubmit">Exécuter</button>
+            <button class="btn secondary" id="lendReset">Réinitialiser</button>
+            <button class="btn secondary" id="saveLendingSupabase">Sauver position (Supabase)</button>
+          </div>
+          <div class="status-line" id="lendStatus">Entrez un montant pour simuler une opération de lending.</div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="v" id="walletProject">10,000</div><div class="k" id="walletProjectLabel">Wallet WAXP</div></div>
+            <div class="kpi"><div class="v" id="walletUSDT">500</div><div class="k">Wallet USDT</div></div>
+            <div class="kpi"><div class="v" id="healthFactor">∞</div><div class="k">Health factor (sim.)</div></div>
+          </div>
+        </div>
+      </div>
+    </section> 
+
+    <!-- ANALYTICS -->
+    <section class="tab-panel" id="analytics">
+      <div class="panel-header">
+        <h2>Analytics On-Chain</h2>
+        <p>Dashboard d'analyse adapté au projet sélectionné (activité, volume, wallets, collections/pools). C'est la couche "Dune/Nansen-like" manquante sur WAX.</p>
+      </div>
+      <div class="grid grid-4">
+        <div class="card"><div class="metric-label">Comptes actifs (24h)</div><div class="metric" id="anUsers">48,210</div><div class="delta up" id="anUsersDelta">+6.1%</div></div>
+        <div class="card"><div class="metric-label">Transactions (24h)</div><div class="metric" id="anTx">1.92M</div><div class="delta up" id="anTxDelta">+2.4%</div></div>
+        <div class="card"><div class="metric-label">Volume (24h)</div><div class="metric" id="anVol">$184K</div><div class="delta down" id="anVolDelta">-4.8%</div></div>
+        <div class="card"><div class="metric-label">Signal risque</div><div class="metric" style="font-size:20px;margin-top:10px;" id="anRisk">Faible</div><div class="delta" style="color:#9ec1ff;" id="anRiskNote">Surveillance normale</div></div>
+      </div>
+      <div class="split mt18">
+        <div class="card"><h3>Volume 7 jours (simulé)</h3><div class="bar-chart" id="dexChart"></div></div>
+        <div class="card"><h3>Transactions 7 jours (simulé)</h3><div class="bar-chart" id="txChart"></div></div>
+      </div>
+      <div class="grid grid-2 mt18">
+        <div class="card">
+          <h3>Top entités (projet)</h3>
+          <table>
+            <thead><tr><th>Entité</th><th>Volume</th><th>Activité</th><th>Variation</th></tr></thead>
+            <tbody id="topEntities"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Flux d'activité / alertes</h3>
+          <ul class="list" id="walletFeed"></ul>
+          <div class="actions">
+            <button class="btn small" id="refreshFeed">Rafraîchir</button>
+            <button class="btn small secondary" id="saveAnalyticsSupabase">Sauver snapshot (Supabase)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BRIDGE -->
+    <section class="tab-panel" id="bridge">
+      <div class="panel-header">
+        <h2>Bridge & Interopérabilité</h2>
+        <p>Simule un transfert cross-chain pour le token du projet. L'interopérabilité WAX est encore partielle (routes/UX/liquidité limitées selon les cas).</p>
+      </div>
+      <div class="split">
+        <div class="card">
+          <h3>Transfert cross-chain (simulation)</h3>
+          <div class="row">
+            <div class="field"><label for="bridgeFrom">Depuis</label><select id="bridgeFrom"><option value="WAX">WAX</option><option value="Ethereum">Ethereum</option><option value="BNB Chain">BNB Chain</option><option value="Solana">Solana</option></select></div>
+            <div class="field"><label for="bridgeTo">Vers</label><select id="bridgeTo"><option value="Ethereum">Ethereum</option><option value="WAX" selected>WAX</option><option value="BNB Chain">BNB Chain</option><option value="Solana">Solana</option></select></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="bridgeAsset">Actif</label><select id="bridgeAsset"></select></div>
+            <div class="field"><label for="bridgeAmount">Montant</label><input id="bridgeAmount" type="number" min="0" step="any" value="250" /></div>
+          </div>
+          <div class="field"><label for="bridgeAddr">Adresse / compte destination</label><input id="bridgeAddr" type="text" placeholder="ex: mywallet.wam ou 0x..." value="mywallet.wam" /></div>
+          <div class="actions">
+            <button class="btn" id="bridgeSend">Simuler le transfert</button>
+            <button class="btn secondary" id="saveBridgeSupabase">Sauver transfert (Supabase)</button>
+          </div>
+          <div class="status-line" id="bridgeStatus">Prêt. La simulation estime les frais et le temps de finalité.</div>
+        </div>
+        <div class="card">
+          <h3>État des routes (pour <span id="bridgeProjectName">projet</span>)</h3>
+          <table>
+            <thead><tr><th>Route</th><th>Statut</th><th>Frais estimés</th><th>Temps</th></tr></thead>
+            <tbody id="bridgeRoutes"></tbody>
+          </table>
+          <div class="note" style="margin-top:14px;"><strong>Besoin clé :</strong> une couche d'interopérabilité standard (messaging cross-chain, actifs unifiés, sécurité bridge) pour connecter WAX à la liquidité externe.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVTOOLS -->
+    <section class="tab-panel" id="devtools">
+      <div class="panel-header">
+        <h2>Dev & Sécurité</h2>
+        <p>Checklist et diagnostic adaptés au projet sélectionné. Permet d'identifier les briques manquantes (oracle, indexeur, monitoring, audit) avant mise en production.</p>
+      </div>
+      <div class="grid grid-3">
+        <div class="card"><div class="metric-label">Santé projet</div><div class="metric" id="healthScore">72/100</div><div class="delta" style="color:var(--accent2);">Améliorable</div></div>
+        <div class="card"><div class="metric-label">Contrôles passés</div><div class="metric" id="checksPassed">6/9</div><div class="delta up">Suivi checklist</div></div>
+        <div class="card"><div class="metric-label">Dernier scan</div><div class="metric" style="font-size:22px;margin-top:10px;" id="lastScan">Jamais</div><div class="delta" style="color:#9ec1ff;">Scan local simulé</div></div>
+      </div>
+      <div class="split mt18">
+        <div class="card">
+          <h3>Checklist sécurité / production</h3>
+          <ul class="list" id="checklist"></ul>
+          <div class="actions">
+            <button class="btn small" id="runScan">Lancer un scan local</button>
+            <button class="btn small secondary" id="resetChecks">Réinitialiser</button>
+            <button class="btn small secondary" id="saveScanSupabase">Sauver scan (Supabase)</button>
+          </div>
+          <div class="status-line" id="scanStatus">Le scan évalue la checklist et calcule un score de préparation.</div>
+        </div>
+        <div class="card">
+          <h3>Console de diagnostic</h3>
+          <pre class="code" id="consoleOut">[init] WAXP Dev Console prête.
+[info] Sélectionnez un projet pour contextualiser le diagnostic.</pre>
+          <div class="mt18">
+            <h3>Composants recommandés (projet)</h3>
+            <table>
+              <thead><tr><th>Besoin</th><th>Outil cible</th><th>Priorité</th></tr></thead>
+              <tbody id="recommendations"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOKENS -->
+    <section class="tab-panel" id="tokens">
+      <div class="panel-header">
+        <h2>Tokens WAX — référentiel complet</h2>
+        <p>2 286 tokens WAX issus de l'API publique Alcor (chaîne WAX). Chaque token peut être rattaché à un projet; un projet peut avoir plusieurs tokens. Cliquez sur un token pour charger son projet dans tous les modules.</p>
+      </div>
+
+      <div class="card">
+        <div class="project-bar" style="margin:0;padding:0;border:none;background:transparent;">
+          <div class="field">
+            <label for="tokenSearch">Rechercher un token (symbole, contrat, ID, projet)</label>
+            <input id="tokenSearch" type="text" placeholder="Ex: WAX, TLM, WAXUSDC, wrap.alcor, gkniftyheads..." />
+          </div>
+          <div class="field" style="max-width:240px;">
+            <label for="tokenFilter">Filtre</label>
+            <select id="tokenFilter">
+              <option value="all">Tous les tokens</option>
+              <option value="trusted">Vérifiés (is_trusted)</option>
+              <option value="untrusted">Non vérifiés</option>
+              <option value="scam">Signalés scam</option>
+              <option value="priced">Avec prix USD</option>
+            </select>
+          </div>
+          <div class="actions">
+            <button class="btn small secondary" id="clearTokenSearch">Réinitialiser</button>
+            <button class="btn small secondary" id="moreTokens">Afficher plus</button>
+          </div>
+        </div>
+        <div class="status-line" id="tokenStatus">Chargement du référentiel tokens...</div>
+        <div style="max-height:560px;overflow:auto;margin-top:14px;">
+          <table>
+            <thead>
+              <tr><th>Token</th><th>Contrat / émetteur</th><th>Prix USD</th><th>Score</th><th>Statut</th><th>Action</th></tr>
+            </thead>
+            <tbody id="tokenTableBody"></tbody>
+          </table>
+        </div>
+        <div class="muted" id="tokenCount" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+    </section>
+
+    <!-- INTEGRATION -->
+    <section class="tab-panel" id="integration">
+      <div class="panel-header">
+        <h2>Intégration Claude + Supabase</h2>
+        <p>Configurez Supabase pour stocker les projets WAX, snapshots oracle, requêtes indexeur, positions lending, alertes analytics et scans sécurité. Utilisez le contexte exporté pour piloter l'analyse avec Claude.</p>
+      </div>
+
+      <div class="config-grid">
+        <div class="card">
+          <h3>1) Configuration Supabase (côté front)</h3>
+          <div class="field">
+            <label for="sbUrl">Supabase URL</label>
+            <input id="sbUrl" type="text" placeholder="https://YOUR_PROJECT.supabase.co" />
+          </div>
+          <div class="field">
+            <label for="sbKey">Supabase Anon Key (publique)</label>
+            <input id="sbKey" type="password" placeholder="eyJhbGciOi..." />
+            <div class="small-note">Utilisez la clé <strong>anon</strong> uniquement côté navigateur. Ne mettez jamais la clé <code>service_role</code> dans ce fichier HTML.</div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="sbSchema">Schéma</label>
+              <input id="sbSchema" type="text" value="public" />
+            </div>
+            <div class="field">
+              <label for="sbTablePrefix">Préfixe tables</label>
+              <input id="sbTablePrefix" type="text" value="wax_" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="saveSbConfig">Enregistrer config (local)</button>
+            <button class="btn secondary" id="testSbConnection">Tester connexion</button>
+            <button class="btn secondary" id="clearSbConfig">Effacer</button>
+          </div>
+          <div class="status-line" id="sbStatus">Non connecté. Renseignez l'URL et la clé anon Supabase.</div>
+          <div class="note">
+            <strong>Mode d'emploi :</strong> créez un projet Supabase, exécutez le SQL ci-dessous, puis testez la connexion. Les boutons "Sauver..." des autres onglets enverront les données dans Supabase.
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2) Contexte pour Claude (MCP / prompt)</h3>
+          <div class="field">
+            <label for="claudePrompt">Prompt prêt à coller dans Claude</label>
+            <textarea id="claudePrompt" style="min-height:220px;"></textarea>
+          </div>
+          <div class="actions">
+            <button class="btn" id="refreshClaudePrompt">Générer le prompt</button>
+            <button class="btn secondary" id="copyClaudePrompt">Copier le prompt</button>
+          </div>
+          <div class="small-note">
+            Astuce: dans Claude (avec MCP Supabase connecté), demandez d'analyser la table <code>wax_projects</code> et de proposer les priorités (oracle/indexeur/lending/analytics/bridge/dev) pour le projet sélectionné.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-2 mt18">
+        <div class="card">
+          <h3>3) SQL Supabase (tables + RLS basique)</h3>
+          <div class="actions" style="margin-top:0;margin-bottom:10px;">
+            <button class="btn small secondary" id="copySql">Copier SQL</button>
+          </div>
+          <pre class="code" id="sqlBlock"></pre>
+        </div>
+        <div class="card">
+          <h3>4) Exemple d'intégration JS (fetch Supabase REST)</h3>
+          <div class="actions" style="margin-top:0;margin-bottom:10px;">
+            <button class="btn small secondary" id="copyJs">Copier JS</button>
+          </div>
+          <pre class="code" id="jsBlock"></pre>
+          <div class="note">
+            <strong>Pour Claude :</strong> vous pouvez aussi utiliser un connecteur/MCP Supabase côté Claude Desktop ou une API intermédiaire. Ce HTML utilise directement l'API REST Supabase (anon key) pour rester simple en local.
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt18">
+        <h3>5) Journal d'intégration</h3>
+        <pre class="code" id="integrationLog">[ready] Ouvrez la page, configurez Supabase, puis utilisez les boutons "Sauver...".</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    WAXP Toolkit — prototype local pour visualiser et préparer l'intégration des outils manquants sur WAX (Oracle, Indexeur, Lending, Analytics, Bridge, Dev/Sécurité) avec Supabase + Claude.
+  </footer>
+
+  <script src="js/wax-tokens.js"></script>
+  <script src="js/waxp-toolkit.js"></script>
+</body>
+</html>
+

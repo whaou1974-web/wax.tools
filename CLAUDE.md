@@ -9,6 +9,7 @@ Site statique (https://waxtools.vercel.app/) d'outils pour la blockchain WAX, h�
 - `index.html` + `app.js` : page « Swap WAX » (HTML, CSS, script en module externe : la CSP interdit les scripts en ligne). Interface en français.
 - `fiatswap/` : page « Fiat swap » (application FiatSwap : EVM via MetaMask/Li.Fi, Antelope via Anchor/Alcor), avec son propre `index.html`, `css/`, `js/` et sa documentation `fiatswap/README.md`.
 - `exchange/` : « Exchange multi-projets WAX » (lecture seule, prix réels, rien n'est signé), ajouté par un autre outil.
+- `waxp-toolkit/` : « WAXP Toolkit » (791 projets/émetteurs WAX, 2 286 tokens Alcor, 8 modules : Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité, Tokens WAX et vue d'ensemble). Page séparée avec ses propres CSS/JS, son référentiel de tokens et son schéma Supabase. Données de démonstration simulées, aucune transaction signée.
 - `vendor/` + `wallet.js` + `fiatswap/js/vendor/wharfkit.js` : WharfKit empaqueté (`cd vendor && npm install --legacy-peer-deps && npm run build`). Ne jamais recharger du code depuis un CDN : `script-src 'self'`.
 - `vercel.json` : en-têtes de sécurité (CSP `script-src 'self'`, HSTS, anti-iframe) ; règle plus stricte sur `/exchange/*`.
 - `supabase/functions/swaps` et `supabase/functions/ticks` : Edge Functions (journal des swaps, historique des prix). `supabase/migrations/` : tables.
@@ -19,6 +20,7 @@ Site statique (https://waxtools.vercel.app/) d'outils pour la blockchain WAX, h�
 - `#swap` « Swap WAX » (page d'accueil) : agrégateur Alcor, Defibox et Taco, routes en 1 à 3 étapes, signature dans Anchor ou Cloud Wallet.
 - « Fiat swap » : lien vers `/fiatswap/` (page séparée, son style est global et entrerait en conflit avec celui de l'accueil).
 - « Exchange multi-projets WAX » : lien vers `/exchange/`.
+- « WAXP Toolkit » : lien vers `/waxp-toolkit/` (page séparée, son style ne doit pas entrer en conflit avec l'accueil).
 
 Pour ajouter un onglet de l'accueil : un lien dans `<nav id="tabs">` et une `<section data-view="nom">` ; pour une page séparée : un simple lien `<a href="/dossier/">`.
 

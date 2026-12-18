@@ -83,7 +83,8 @@
       if (!(bPerA > 0) || !isFinite(bPerA)) continue;
       for (const d of [{ kx: ka, ky: kb, y: b, price: bPerA }, { kx: kb, ky: ka, y: a, price: 1 / bPerA }]) {
         if (!(d.y.amount > 0)) continue;
-        if (d.ky === WAX && d.y.amount >= 50) { const x = bw.get(d.kx); if (!x || d.y.amount > x.liq) bw.set(d.kx, { v: d.price, liq: d.y.amount }); }
+        // Seuil 10 WAX (au lieu de 50) : les pools DOV n'ont qu'environ 20 WAX de liquidité.
+        if (d.ky === WAX && d.y.amount >= 10) { const x = bw.get(d.kx); if (!x || d.y.amount > x.liq) bw.set(d.kx, { v: d.price, liq: d.y.amount }); }
         if (STABLES.has(d.y.sym) && d.y.amount >= 10) {
           if (d.kx === WAX) { if (!wu || d.y.amount > wu.liq) wu = { v: d.price, liq: d.y.amount }; }
           else { const x = bs.get(d.kx); if (!x || d.y.amount > x.liq) bs.set(d.kx, { v: d.price, liq: d.y.amount }); }

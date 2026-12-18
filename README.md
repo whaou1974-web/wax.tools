@@ -79,13 +79,23 @@ Risques restants :
 - Alcor et Defibox restent des tiers : la route Defibox est en bêta (mémo non confirmé directement sur la chaîne).
 - `ALLOWED_ORIGIN` vaut `*` tant que le secret n'est pas défini : à fixer sur ton domaine.
 
+## WAXP Toolkit
+
+- Bouton « WAXP Toolkit » dans la barre d'onglets : ouvre `/waxp-toolkit/` (page séparée, CSS et scripts propres).
+- Explore **791 projets/émetteurs WAX** et les **2 286 tokens** du référentiel public Alcor (`wax-tokens.json`, figé dans le dépôt) : recherche par nom, catégorie, token ou contrat, filtres des tokens (vérifiés, non vérifiés, scam, avec prix) et bouton « Utiliser » pour charger un token dans tous les modules.
+- Un projet peut avoir plusieurs tokens : le sélecteur « Token à analyser » choisit le token actif qui contextualise les 8 modules (Oracle, Indexeur, Lending, Analytics, Bridge, Dev & Sécurité, Tokens WAX, Vue d'ensemble).
+- Les données de marché, positions et scans sont **simulées** (démo) : aucune clé, aucune signature, aucune transaction. Seul le référentiel de tokens provient d'une API publique.
+- Intégration Supabase facultative : URL + clé anon saisis dans la page, tables `wax_projects`, `wax_tokens`, `wax_oracle_snapshots`, etc. (`waxp-toolkit/sql/supabase_schema.sql`). Aucune `service_role` dans le navigateur. Le bouton d'onglet « Intégration Claude + Supabase » a été retiré volontairement ; le contenu reste dans la page pour génération du SQL et du prompt Claude.
+- CSP : aucun script en ligne dans cette page, seulement `js/wax-tokens.js` et `js/waxp-toolkit.js` servis depuis le même site (`script-src 'self'`). Les `style=` inline sont autorisés par la CSP du site (`style-src 'self' 'unsafe-inline'`).
+- Les `innerHTML` de cette page ne reçoivent que des données figées dans le dépôt (projets, tokens Alcor) ou des valeurs simulées ; aucune réponse Supabase n'est injectée en HTML. À revoir si une API externe est ajoutée un jour.
+
 ## Exchange multi-projets WAX
 
 - Bouton « Exchange multi-projets WAX » dans la barre d'onglets : ouvre `/exchange/` (marchés) et `/exchange/visualisation.html` (vue d'ensemble).
-- Prix réels, lecture seule : `exchange/market.js` lit les relevés wax.tools (Edge Function `ticks`, pools Alcor, un relevé toutes les 5 min) ; pour les tokens absents du top 60, il lit les pools Alcor sur la chaîne (au plus toutes les 10 min). Un token sans pool Alcor d'au moins 50 WAX **pour ce contrat** n'a pas de prix (affiché « — »), rien n'est inventé.
+- Prix réels, lecture seule : `exchange/market.js` lit les relevés wax.tools (Edge Function `ticks`, pools Alcor, un relevé toutes les 5 min) ; pour les tokens absents du top 60, il lit les pools Alcor sur la chaîne (au plus toutes les 10 min). Un token sans pool Alcor d'au moins 10 WAX **pour ce contrat** n'a pas de prix (affiché « — »), rien n'est inventé. Le seuil est de 10 WAX (au lieu de 50) pour pouvoir afficher les tokens DOV, dont les pools contiennent environ 20 WAX ; la liquidité restante est affichée et ces prix sont peu profonds.
 - Variation, haut et bas 24 h et graphiques : calculés à partir des relevés (moyennes par tranche de 30 min sur 7 jours, donc approximatifs). Pas de volume ni de carnet d'ordres : les pools Alcor sont des AMM, il n'y a pas de carnet.
 - Aucun échange sur cette page, aucune clé, aucune signature. Le bouton « Échanger ce token » ouvre Swap WAX pré-rempli (`/?in=...&out=...#swap`, clés validées).
-- Registre : `exchange/data/projects.json` (26 projets, 32 tokens). **Les contrats sont à vérifier un par un** (certains ressemblent à des valeurs provisoires, ex. `dovtokenxxxx`, `kumatokenxxx`). Si un contrat est faux, le token apparaît sans prix ; ne le corrige que depuis le site officiel du projet ou un explorateur.
+- Registre : `exchange/data/projects.json` (26 projets, 33 tokens, dont **DeFi Mining : DMT + DME**). Contrats vérifiés : DOV = `dovvaultfort`, STAR = `starcadiatok`, NOVO = `tokens.novo`, SHELL = `token.gr`, GCOIN = `galaxycoins1`, MSOURCE = `msourcetoken`, APH = `e.rplanet`, SKATE = `skatecoinwax`, DMT/DME = `defiminingtf`. `KUMA`, `MCW`, `OCEAN` et `BTLM` n’ont pas de contrat WAX vérifié : ils sont marqués `verified: false` avec un contrat vide, donc sans prix plutôt qu’avec un faux prix. Si un contrat est faux, le token apparaît sans prix ; ne le corrige que depuis le site officiel du projet ou un explorateur.
 
 ### Audit de sécurité de l'Exchange (17/12/2026)
 
