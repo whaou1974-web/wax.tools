@@ -19,6 +19,18 @@
     .book-panel td.wallets{color:var(--muted);font-size:11px}
     .book-panel .scroll-list{max-height:520px}
     .ob-tooltip{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.94);color:#fff;padding:11px 14px;border-radius:8px;font-size:12px;line-height:1.5;white-space:pre-line;z-index:1000;pointer-events:none;max-width:min(560px,92vw);max-height:70vh;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+    .wm-open{border:1px solid var(--line2);background:rgba(124,92,255,.10);color:var(--muted);border-radius:5px;font-size:10px;line-height:1;padding:3px 6px;cursor:pointer}
+    .wm-open:hover{color:#fff;border-color:var(--violet)}
+    .wallet-menu{position:fixed;z-index:1100;width:min(420px,92vw);max-height:min(70vh,520px);display:flex;flex-direction:column;background:#111827;border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);overflow:hidden;font-size:12px}
+    .wm-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+    .wm-head strong{font-size:13px} .wm-head span{color:var(--muted);font-size:11px} .wm-close{margin-left:auto;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px}
+    .wm-note{padding:8px 12px;color:var(--muted);font-size:11px;line-height:1.4;border-bottom:1px solid var(--line)}
+    .wm-search{margin:8px 12px;padding:7px 9px;border-radius:6px;border:1px solid var(--line2);background:#0b1020;color:var(--text);font-size:12px}
+    .wm-list{overflow:auto;padding:0 12px 10px}
+    .wm-row{display:grid;grid-template-columns:1fr auto 42px;gap:2px 8px;padding:6px 0;border-bottom:1px solid rgba(34,45,68,.5)}
+    .wm-owner{font-weight:600;overflow:hidden;text-overflow:ellipsis} .wm-amount{text-align:right;font-variant-numeric:tabular-nums} .wm-share{color:var(--green);text-align:right;font-variant-numeric:tabular-nums}
+    .wm-range{grid-column:1/-1;color:var(--dim);font-size:10px}
+    .wm-loading{padding:14px 0;color:var(--dim);text-align:center} .wm-more{width:100%;margin-top:8px;padding:7px;border:1px solid var(--line2);border-radius:6px;background:transparent;color:var(--blue);cursor:pointer;font-size:11px}
   </style>
 </head>
 <body>
@@ -83,10 +95,10 @@
           <div class="mid-price" id="mid-price">—</div>
           <div class="lower-grid">
             <div class="scroll-list">
-              <table><thead><tr><th>Prix (WAX)</th><th>Tokens</th><th>Cumul WAX</th><th>Wallets</th></tr></thead><tbody id="asks-body"></tbody></table>
+              <table><thead><tr><th>Prix (WAX)</th><th>Tokens</th><th>Cumul WAX</th><th>Wallets</th><th></th></tr></thead><tbody id="asks-body"></tbody></table>
             </div>
             <div class="scroll-list">
-              <table><thead><tr><th>Prix (WAX)</th><th>WAX</th><th>Cumul WAX</th><th>Wallets</th></tr></thead><tbody id="bids-body"></tbody></table>
+              <table><thead><tr><th>Prix (WAX)</th><th>WAX</th><th>Cumul WAX</th><th>Wallets</th><th></th></tr></thead><tbody id="bids-body"></tbody></table>
             </div>
           </div>
           <p class="small" style="padding-top:10px">Profondeur reconstituée depuis les <strong>vraies positions Alcor</strong> : centaines de wallets et de niveaux de prix, recalculés à chaque seconde. Survolez une ligne pour voir les wallets de cette position.</p>

@@ -40,6 +40,7 @@
   const positionsBusy = new Map();
   const poolLiveCache = new Map();  // tick courant, lu chaque seconde
   const poolLiveBusy = new Map();
+  const levelWalletsCache = new Map(); // paire -> tous les wallets de chaque palier
 
   const keyOf = (t) => (t.symbol + '-' + t.contract).toLowerCase();
 
@@ -177,7 +178,7 @@
   // Formule AMM concentrée : A = L*(1/√P0 - 1/√P1), B = L*(√P1 - √P0).
   const DEPTH_LEVELS = 40;      // niveaux affichés de chaque côté
   const TICKS_PER_LEVEL = 5;    // regroupement des ticks (5 * tickSpacing)
-  function buildDepth(info, positions, liveRow) {
+  function buildDepth(info, positions, liveRow, pair) {
     if (!info || !positions.length) return { bids: [], asks: [], poolId: info?.id || null, walletCount: 0 };
     const decA = info.decA ?? 4, decB = info.decB ?? 8;
     const tokenIsA = info.tokenIsA !== false;   // true : tokenA est le token, tokenB est WAX
@@ -213,30 +214,39 @@
         if (!(amount > 0)) continue;
         const wax = wantToken ? amount * price : amount;
         totalToken += wantToken ? amount : 0; totalWax += wax; count++;
-        wallets.push({ owner: p.owner, amount: fmtAmt(amount), wax: fmtAmt(wax), liq: L });
+        wallets.push({
+          owner: p.owner, amount: fmtAmt(amount), wax: fmtAmt(wax), liq: L,
+          range: p.tickLower + ' → ' + p.tickUpper
+        });
       }
       wallets.sort((x, y) => y.wax - x.wax);
+      const all = wallets.map((w) => ({
+        owner: w.owner, amount: w.amount, wax: w.wax, liq: w.liq,
+        share: totalWax > 0 ? Math.round(w.wax / totalWax * 10000) / 100 : 0,
+        range: w.range
+      }));
       return {
         price: Number(price.toPrecision(8)),
         amount: fmtAmt(totalToken),          // quantité de tokens au palier
         wax: fmtAmt(totalWax),               // valeur en WAX au palier
-        wallets: wallets.slice(0, 20).map((w) => ({
-          owner: w.owner, amount: w.amount, wax: w.wax,
-          share: totalWax > 0 ? Math.round(w.wax / totalWax * 1000) / 10 : 0
-        })),
+        wallets: all.slice(0, 8),            // aperçu ; la liste complète est dans /api/lp?...
+        all,
         walletCount: count
       };
     };
 
-    const asks = [], bids = [];
+    const asks = [], bids = [], fullAsks = [], fullBids = [];
     let ca = 0, cb = 0, caTok = 0, cbTok = 0;
     const dirAsk = tokenIsA ? 1 : -1, dirBid = -dirAsk;
     for (let i = 0; i < DEPTH_LEVELS; i++) {
       const a = side(tick + dirAsk * i * step, true);
+      fullAsks.push(a.all); delete a.all;
       ca += a.wax; caTok += a.amount; a.total = fmtAmt(ca); a.totalTokens = fmtAmt(caTok); asks.push(a);
       const b = side(tick + dirBid * (i + 1) * step, false);
+      fullBids.push(b.all); delete b.all;
       cb += b.wax; cbTok += b.amount; b.total = fmtAmt(cb); b.totalTokens = fmtAmt(cbTok); bids.push(b);
     }
+    if (pair) levelWalletsCache.set(pair, { asks: fullAsks, bids: fullBids, at: Date.now() });
     return {
       bids, asks, poolId: info.id, walletCount: positions.length, levels: DEPTH_LEVELS,
       tick, livePrice: Number(priceAt(tick).toPrecision(8)), at: Date.now()
@@ -373,9 +383,22 @@
       if (!info || sym === 'WAXP') return json({ pair: lp[1], ob: null });
       const poolInfo = pools.poolByKey?.get(info.key);
       if (!poolInfo) return json({ pair: lp[1], ob: null });
+
+      // Liste complète d'un palier, demandée par le menu déroulant.
+      const sideQ = u.searchParams.get('side'), levelQ = Number(u.searchParams.get('level'));
+      if ((sideQ === 'ask' || sideQ === 'bid') && Number.isInteger(levelQ) && levelQ >= 0) {
+        let c = levelWalletsCache.get(lp[1]);
+        if (!c) {
+          const [rows, liveRow] = await Promise.all([loadPositions(poolInfo.id), loadPool(poolInfo.id)]);
+          if (rows.length) { buildDepth(poolInfo, rows, liveRow, lp[1]); c = levelWalletsCache.get(lp[1]); }
+        }
+        const list = c?.[sideQ === 'ask' ? 'asks' : 'bids']?.[levelQ] || [];
+        return json({ pair: lp[1], side: sideQ, level: levelQ, wallets: list, count: list.length, at: c?.at || 0 });
+      }
+
       const [rows, liveRow] = await Promise.all([loadPositions(poolInfo.id), loadPool(poolInfo.id)]);
       const fallback = tickerOf(lp[1]);
-      const ob = rows.length ? buildDepth(poolInfo, rows, liveRow)
+      const ob = rows.length ? buildDepth(poolInfo, rows, liveRow, lp[1])
                              : deriveOrderBook(info.key, fallback?.last || 0);
       if (ob) { ob.symbol = sym; ob.live = !!liveRow; }
       return json({ pair: lp[1], ob, walletCount: rows.length, at: Date.now() });
