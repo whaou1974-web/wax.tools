@@ -204,10 +204,13 @@
   }
 
   // Tous les ordres d'un marché (buyorder = achat du token, sellorder = vente).
-  // Cache 10 s et une seule paire lue à la fois pour éviter le rate-limit WAX.
-  async function loadClobOrders(marketId) {
+  // Cache 10 s pour les gros carnets (TLM, FWF), 5 s pour les autres, une seule paire à la fois.
+  function clobTtlMs(sym) {
+    return (sym === 'TLM' || sym === 'FWF') ? 10000 : 5000;
+  }
+  async function loadClobOrders(marketId, sym) {
     const c = clobCache.get(marketId);
-    if (c && Date.now() - c.at < 10000) return c.orders;
+    if (c && Date.now() - c.at < clobTtlMs(sym)) return c.orders;
     if (clobBusy.has(marketId)) return clobBusy.get(marketId);
     const p = (async () => {
       const orders = [];
@@ -500,7 +503,7 @@
 
       const build = async () => {
         if (market) {
-          const orders = await loadClobOrders(market.id);
+          const orders = await loadClobOrders(market.id, sym);
           if (orders.length) return buildClobBook(orders, sym, lp[1], market.id, livePrice);
         }
         if (poolInfo) {
