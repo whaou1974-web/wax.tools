@@ -178,7 +178,7 @@ function renderBook(ob, p) {
     $('mid-price').textContent = ob?.livePrice ? fmtPx(ob.livePrice) : '—';
   }
   const at = ob?.at ? new Date(ob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
-  $('book-info').textContent = (ob?.levels || 0) + ' niveaux/côté · ' + fmtCompact(ob?.walletCount || 0) + ' wallets · ' + at;
+  $('book-info').textContent = (ob?.levels || 0) + ' niveaux/côté · ' + Number(ob?.walletCount || 0).toLocaleString('fr-FR') + ' wallets · ' + at;
 }
 async function refreshBook() {
   if (!pair) return;
