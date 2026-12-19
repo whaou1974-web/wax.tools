@@ -15,8 +15,10 @@
     .small{padding:0 16px 14px;font-size:11px;color:var(--dim)}
     .usd{font-size:13px;color:var(--muted)}
     .depth.a{background:rgba(239,74,90,.28)} .depth.b{background:rgba(32,201,151,.28)}
-    .book-panel table td{padding:4px 14px}
-    .ob-tooltip{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.9);color:#fff;padding:9px 12px;border-radius:6px;font-size:12px;line-height:1.5;white-space:pre-line;z-index:1000;pointer-events:none;max-width:460px}
+    .book-panel table td{padding:3px 10px}
+    .book-panel td.wallets{color:var(--muted);font-size:11px}
+    .book-panel .scroll-list{max-height:520px}
+    .ob-tooltip{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.94);color:#fff;padding:11px 14px;border-radius:8px;font-size:12px;line-height:1.5;white-space:pre-line;z-index:1000;pointer-events:none;max-width:min(560px,92vw);max-height:70vh;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   </style>
 </head>
 <body>
@@ -77,17 +79,17 @@
         </section>
 
         <section class="panel book-panel" style="margin-top:16px">
-          <div class="panel-head"><h2>Carnet Alcor</h2><span class="spacer"></span><span class="badge-soft" id="spread-label">Spread —</span></div>
+          <div class="panel-head"><h2>Carnet Alcor</h2><span class="spacer"></span><span class="badge-soft" id="book-info">—</span><span class="badge-soft" id="spread-label">Spread —</span></div>
           <div class="mid-price" id="mid-price">—</div>
           <div class="lower-grid">
             <div class="scroll-list">
-              <table><thead><tr><th>Prix (WAX)</th><th>Total</th><th>Profondeur</th></tr></thead><tbody id="asks-body"></tbody></table>
+              <table><thead><tr><th>Prix (WAX)</th><th>Tokens</th><th>Cumul WAX</th><th>Wallets</th></tr></thead><tbody id="asks-body"></tbody></table>
             </div>
             <div class="scroll-list">
-              <table><thead><tr><th>Prix (WAX)</th><th>Total</th><th>Profondeur</th></tr></thead><tbody id="bids-body"></tbody></table>
+              <table><thead><tr><th>Prix (WAX)</th><th>WAX</th><th>Cumul WAX</th><th>Wallets</th></tr></thead><tbody id="bids-body"></tbody></table>
             </div>
           </div>
-          <p class="small" style="padding-top:10px">Carnet indicatif calculé à partir du prix réel du pool Alcor. Survolez une ligne pour voir les wallets qui fournissent la liquidité.</p>
+          <p class="small" style="padding-top:10px">Profondeur reconstituée depuis les <strong>vraies positions Alcor</strong> : centaines de wallets et de niveaux de prix, recalculés à chaque seconde. Survolez une ligne pour voir les wallets de cette position.</p>
         </section>
 
         <section class="panel" style="margin-top:16px">

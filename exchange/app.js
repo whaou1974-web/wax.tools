@@ -2,6 +2,7 @@
 // Aucune clé, aucune signature : pour échanger, le bouton renvoie vers l'onglet Swap WAX de wax.tools.
 // CHANGELOG
 // 19/12/2026 09:03 — Carnet Alcor avec wallets réels au survol, graphiques en données réelles et rafraîchissement chaque seconde.
+// 19/12/2026 09:30 — Carnet complet : 40 niveaux par côté, centaines de wallets par position, prix du pool relu chaque seconde.
 let state = null;
 let pair = '';
 let interval = '1h';
@@ -110,10 +111,9 @@ function renderHead() {
     : '';
 }
 
-// --- Carnet Alcor (indicatif) + wallets réels -------------------------------
+// --- Vrai carnet Alcor : 40 niveaux par côté, wallets par position ----------
 let obRows = [];
-let currentWallets = [];
-let currentPoolId = null;
+let bookPair = '';
 
 function fmtCompact(v) {
   const n = Number(v) || 0;
@@ -126,35 +126,44 @@ function hideObTooltip() { document.querySelector('.ob-tooltip')?.remove(); }
 function showObTooltip(idx) {
   const r = obRows[idx]; if (!r) return;
   hideObTooltip();
-  const wallets = currentWallets;
-  let txt = 'Position ' + r.side + ' : ' + r.price + ' WAX\nTotal indicatif : ' + r.total + ' WAX\n';
+  let txt = (r.side === 'ask' ? 'Vente' : 'Achat') + ' · ' + r.price + ' WAX par token\n';
+  txt += 'Cumul : ' + fmtCompact(r.total) + ' WAX' + (r.tokens ? ' · ' + fmtCompact(r.tokens) + ' tokens' : '') + '\n';
+  txt += 'Wallets sur cette position : ' + r.count + '\n';
+  const wallets = r.wallets || [];
   if (wallets.length) {
-    txt += '\nWallets Alcor (' + wallets.length + ') :\n';
+    txt += '\n';
     for (const w of wallets) txt += '  • ' + w.owner + ' — ' + fmtCompact(w.wax) + ' WAX (' + w.share + '%)\n';
-  } else txt += '\nAucun wallet de liquidité trouvé pour ce pool.\n';
-  if (currentPoolId) txt += '\nPool Alcor #' + currentPoolId;
+    if (r.count > wallets.length) txt += '  … et ' + (r.count - wallets.length) + ' autres wallets\n';
+  } else txt += '\nAucun wallet de liquidité sur ce palier.\n';
+  if (r.poolId) txt += '\nPool Alcor #' + r.poolId;
   const tip = el('div', { class: 'ob-tooltip' });
   tip.textContent = txt;              // textContent : aucune donnée externe n'est interprétée comme HTML
   document.body.append(tip);
 }
-function renderBook(t) {
-  const ob = t && t.ob;
+function renderBook(ob, p) {
+  if (bookPair !== p) { hideObTooltip(); obRows = []; bookPair = p; }
   const bids = (ob && ob.bids) || [], asks = (ob && ob.asks) || [];
-  obRows = [];
   const max = Math.max(1, ...bids.map((x) => x.total), ...asks.map((x) => x.total));
+  obRows = [];
   const fill = (tbody, list, side) => {
     tbody.replaceChildren();
-    if (!list.length) { tbody.append(el('tr', {}, el('td', { colspan: '3', class: 'empty', text: 'Carnet indisponible' }))); return; }
+    if (!list.length) { tbody.append(el('tr', {}, el('td', { colspan: '4', class: 'empty', text: 'Carnet indisponible pour ce token' }))); return; }
     for (const x of (side === 'ask' ? [...list].reverse() : list)) {
       const idx = obRows.length;
-      obRows.push({ side: side === 'ask' ? 'vente' : 'achat', price: fmtPx(x.price), total: fmt(x.total, 2) });
+      const amount = side === 'ask' ? x.amount : x.wax;
+      obRows.push({
+        side, price: fmtPx(x.price), total: x.total, tokens: x.totalTokens,
+        count: x.walletCount || 0, wallets: x.wallets || [], poolId: ob?.poolId
+      });
       const tr = el('tr', { class: side === 'ask' ? 'ask' : 'bid' });
       tr.addEventListener('mouseenter', () => showObTooltip(idx));
       tr.addEventListener('mouseleave', hideObTooltip);
-      const depth = el('div', { class: 'depth ' + (side === 'ask' ? 'a' : 'b') });
-      depth.style.width = Math.min(100, (Number(x.total) || 0) / max * 100) + '%';
-      tr.append(el('td', { class: 'price', text: fmtPx(x.price) }), el('td', { text: fmt(x.total, 2) }),
-        el('td', {}, document.createTextNode(fmt(x.total, 2)), depth));
+      const bar = el('div', { class: 'depth ' + (side === 'ask' ? 'a' : 'b') });
+      bar.style.width = Math.min(100, (Number(x.total) || 0) / max * 100) + '%';
+      tr.append(el('td', { class: 'price', text: fmtPx(x.price) }),
+        el('td', { text: fmtCompact(amount) }),
+        el('td', {}, document.createTextNode(fmtCompact(x.total)), bar),
+        el('td', { class: 'wallets', text: String(x.walletCount || 0) }));
       tbody.append(tr);
     }
   };
@@ -166,18 +175,19 @@ function renderBook(t) {
     $('mid-price').textContent = fmtPx(mid);
   } else {
     $('spread-label').textContent = 'Spread —';
-    $('mid-price').textContent = '—';
+    $('mid-price').textContent = ob?.livePrice ? fmtPx(ob.livePrice) : '—';
   }
+  const at = ob?.at ? new Date(ob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+  $('book-info').textContent = (ob?.levels || 0) + ' niveaux/côté · ' + fmtCompact(ob?.walletCount || 0) + ' wallets · ' + at;
 }
 async function refreshBook() {
   if (!pair) return;
-  const t = tickerOf(pair); if (!t) return;
+  const p = pair;
   try {
-    const lp = await api('/api/lp/' + encodeURIComponent(pair));
-    currentWallets = Array.isArray(lp.wallets) ? lp.wallets : [];
-    currentPoolId = lp.poolId || null;
-  } catch (_) { currentWallets = []; currentPoolId = null; }
-  renderBook(t);
+    const lp = await api('/api/lp/' + encodeURIComponent(p));
+    if (p !== pair) return;            // l'utilisateur a changé de paire pendant la requête
+    renderBook(lp.ob, p);
+  } catch (_) { $('book-info').textContent = 'Carnet indisponible'; }
 }
 
 // --- Graphique ------------------------------------------------------------
@@ -226,7 +236,11 @@ async function refreshChart() {
   catch (_) { candleData = []; }
   drawChart(candleData);
 }
-async function refreshAll() { renderHead(); renderProjects(); await Promise.all([refreshChart(), refreshBook()]); }
+async function refreshAll() {
+  renderHead(); renderProjects();
+  renderBook(tickerOf(pair)?.ob, pair);   // affichage immédiat, puis remplacé par le vrai carnet
+  await Promise.all([refreshChart(), refreshBook()]);
+}
 function select(p) { pair = p; refreshAll(); }
 
 function renderStatus() {
