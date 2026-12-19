@@ -4,6 +4,7 @@
 // 19/12/2026 09:03 — Carnet Alcor avec wallets réels au survol, graphiques en données réelles et rafraîchissement chaque seconde.
 // 19/12/2026 09:30 — Carnet complet : 40 niveaux par côté, centaines de wallets par position, prix du pool relu chaque seconde.
 // 19/12/2026 09:36 — Menu déroulant sur chaque position : liste complète des wallets, avec filtre et plage de ticks.
+// 19/12/2026 09:39 — Carnet Alcor Market (ordres réels) appliqué à tous les tokens ayant un marché ; journal des mises à jour complété.
 let state = null;
 let pair = '';
 let interval = '1h';
@@ -116,6 +117,9 @@ function renderHead() {
 let obRows = [];
 let bookPair = '';
 let walletMenu = null;
+let currentOb = null;
+let levelLimit = 200;
+let extraLevels = { ask: [], bid: [] };
 
 function fmtCompact(v) {
   const n = Number(v) || 0;
@@ -131,7 +135,7 @@ function showObTooltip(idx) {
   hideObTooltip();
   let txt = (r.side === 'ask' ? 'Vente' : 'Achat') + ' · ' + r.price + ' WAX par token\n';
   txt += 'Cumul : ' + fmtCompact(r.total) + ' WAX' + (r.tokens ? ' · ' + fmtCompact(r.tokens) + ' tokens' : '') + '\n';
-  txt += 'Wallets actifs à ce prix : ' + r.count + '\n';
+  txt += 'Ordres à ce prix : ' + r.count + '\n';
   const wallets = r.wallets || [];
   if (wallets.length) {
     txt += '\n';
@@ -139,6 +143,7 @@ function showObTooltip(idx) {
     if (r.count > wallets.length) txt += '  … et ' + (r.count - wallets.length) + ' autres\n';
     txt += '\nCliquez sur ▼ pour voir la liste complète.';
   } else txt += '\nAucun wallet de liquidité sur ce palier.\n';
+  if (r.poolId) txt += '\n' + (r.source === 'alcormarket' ? 'Marché Alcor Market #' : 'Pool Alcor #') + r.poolId;
   const tip = el('div', { class: 'ob-tooltip' });
   tip.textContent = txt;              // textContent : aucune donnée externe n'est interprétée comme HTML
   document.body.append(tip);
@@ -156,7 +161,9 @@ async function openWalletMenu(idx, anchor) {
   const close = el('button', { class: 'wm-close', type: 'button', text: '✕', title: 'Fermer' });
   close.addEventListener('click', closeWalletMenu);
   head.append(title, count, close);
-  const note = el('div', { class: 'wm-note', text: 'Montants de ce palier uniquement. Les positions à pleine plage couvrent tous les prix : les mêmes wallets peuvent donc apparaître sur chaque ligne.' });
+  const note = el('div', { class: 'wm-note', text: r.source === 'alcormarket'
+    ? 'Tous les ordres du carnet Alcor Market à ce prix, avec le montant et la date de chaque wallet.'
+    : 'Montants de ce palier uniquement. Les positions à pleine plage couvrent tous les prix : les mêmes wallets peuvent donc apparaître sur chaque ligne.' });
   const search = el('input', { class: 'wm-search', type: 'search', placeholder: 'Filtrer un wallet…', autocomplete: 'off' });
   const list = el('div', { class: 'wm-list' });
   list.append(el('div', { class: 'wm-loading', text: 'Chargement des wallets…' }));
@@ -178,10 +185,13 @@ async function openWalletMenu(idx, anchor) {
     const frag = document.createDocumentFragment();
     for (const w of rows.slice(0, shown)) {
       const row = el('div', { class: 'wm-row' });
+      const detail = w.ts
+        ? (w.tok ? fmtCompact(w.tok) + ' tokens · ' : '') + new Date(w.ts * 1000).toLocaleDateString('fr-FR')
+        : 'ticks ' + (w.range || '—');
       row.append(el('span', { class: 'wm-owner', text: w.owner }),
         el('span', { class: 'wm-amount', text: fmtCompact(w.wax) + ' WAX' }),
         el('span', { class: 'wm-share', text: (w.share || 0) + '%' }),
-        el('span', { class: 'wm-range', text: 'ticks ' + (w.range || '—') }));
+        el('span', { class: 'wm-range', text: detail }));
       frag.append(row);
     }
     if (rows.length > shown) {
@@ -205,19 +215,25 @@ document.addEventListener('click', (e) => { if (walletMenu && !walletMenu.contai
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWalletMenu(); });
 
 function renderBook(ob, p) {
-  if (bookPair !== p) { hideObTooltip(); closeWalletMenu(); obRows = []; bookPair = p; }
-  const bids = (ob && ob.bids) || [], asks = (ob && ob.asks) || [];
+  if (bookPair !== p) {
+    hideObTooltip(); closeWalletMenu(); obRows = []; bookPair = p;
+    levelLimit = 200; extraLevels = { ask: [], bid: [] };
+  }
+  if (ob) currentOb = ob;
+  const baseAsks = (ob && ob.asks) || [], baseBids = (ob && ob.bids) || [];
+  const bids = baseBids.concat(extraLevels.bid || []), asks = baseAsks.concat(extraLevels.ask || []);
   const max = Math.max(1, ...bids.map((x) => x.total), ...asks.map((x) => x.total));
   obRows = [];
   const fill = (tbody, list, side) => {
     tbody.replaceChildren();
     if (!list.length) { tbody.append(el('tr', {}, el('td', { colspan: '5', class: 'empty', text: 'Carnet indisponible pour ce token' }))); return; }
-    list.forEach((x, level) => {
+    const visible = list.slice(0, levelLimit);
+    visible.forEach((x, level) => {
       const idx = obRows.length;
       const amount = side === 'ask' ? x.amount : x.wax;
       obRows.push({
         side, level, price: fmtPx(x.price), total: x.total, tokens: x.totalTokens,
-        count: x.walletCount || 0, wallets: x.wallets || [], poolId: ob?.poolId
+        count: x.walletCount || 0, wallets: x.wallets || [], poolId: ob?.poolId, source: ob?.source
       });
       const tr = el('tr', { class: side === 'ask' ? 'ask' : 'bid' });
       tr.addEventListener('mouseenter', () => showObTooltip(idx));
@@ -233,6 +249,26 @@ function renderBook(ob, p) {
         el('td', {}, btn));
       if (side === 'ask') tbody.prepend(tr); else tbody.append(tr);
     });
+    const total = ob?.[side === 'ask' ? 'askLevels' : 'bidLevels'] || list.length;
+    if (levelLimit < total) {
+      const tr = el('tr', { class: 'more-levels' });
+      const td = el('td', { colspan: '5' });
+      const more = el('button', {
+        class: 'wm-more-levels', type: 'button',
+        text: 'Afficher 200 niveaux de plus (' + (total - levelLimit) + ' restants)'
+      });
+      more.addEventListener('click', async () => {
+        more.disabled = true; more.textContent = 'Chargement…';
+        try {
+          const j = await api('/api/lp/' + encodeURIComponent(pair) + '?side=' + side + '&offset=' + levelLimit);
+          const rows = Array.isArray(j.levels) ? j.levels : [];
+          extraLevels[side] = extraLevels[side].concat(rows);
+          levelLimit += rows.length || 200;
+          renderBook(currentOb, bookPair);
+        } catch (_) { more.disabled = false; more.textContent = 'Réessayer'; }
+      });
+      td.append(more); tr.append(td); tbody.append(tr);
+    }
   };
   fill($('asks-body'), asks, 'ask');
   fill($('bids-body'), bids, 'bid');
@@ -245,7 +281,8 @@ function renderBook(ob, p) {
     $('mid-price').textContent = ob?.livePrice ? fmtPx(ob.livePrice) : '—';
   }
   const at = ob?.at ? new Date(ob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
-  $('book-info').textContent = (ob?.levels || 0) + ' niveaux/côté · ' + Number(ob?.walletCount || 0).toLocaleString('fr-FR') + ' wallets · ' + at;
+  const src = ob?.source === 'alcormarket' ? 'Alcor Market' : 'Alcor AMM';
+  $('book-info').textContent = src + ' · ' + (ob?.levels || 0) + ' niveaux/côté · ' + Number(ob?.walletCount || 0).toLocaleString('fr-FR') + ' ordres · ' + at;
 }
 async function refreshBook() {
   if (!pair) return;

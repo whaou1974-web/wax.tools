@@ -41,6 +41,12 @@
   const poolLiveCache = new Map();  // tick courant, lu chaque seconde
   const poolLiveBusy = new Map();
   const levelWalletsCache = new Map(); // paire -> tous les wallets de chaque palier
+  // Carnet d'ordres central Alcor Market (contrat alcordexmain, tables buyorder/sellorder).
+  const CLOB = 'alcordexmain';
+  let clobMarkets = null;
+  const clobCache = new Map();     // id du marché -> {at, orders}
+  const clobBusy = new Map();
+  const clobAt = { markets: 0 };
 
   const keyOf = (t) => (t.symbol + '-' + t.contract).toLowerCase();
 
@@ -173,8 +179,111 @@
     return p;
   }
 
-  // Vrai profondeur Alcor : on lit les positions (wallets) et on calcule la
-  // liquidité réelle à chaque palier de ticks autour du tick courant.
+  // Marchés Alcor Market : un id par paire, utilisé comme scope des tables d'ordres.
+  async function loadClobMarkets() {
+    if (clobMarkets && Date.now() - clobAt.markets < 1800000) return clobMarkets;
+    let rows = [], more = true, lower = '';
+    for (let page = 0; more && page < 10; page++) {
+      const j = await getJson(RPC + '/v1/chain/get_table_rows', {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ code: CLOB, scope: CLOB, table: 'markets', json: true, limit: 500, lower_bound: lower })
+      });
+      if (!Array.isArray(j.rows)) break;
+      rows = rows.concat(j.rows); more = !!j.more; lower = j.next_key;
+    }
+    const map = new Map();
+    for (const m of rows) for (const e of [m.base_token, m.quote_token]) {
+      if (!e) continue;
+      const parts = String(e.sym || '').split(',');
+      if (!parts[1]) continue;
+      const k = (parts[1] + '-' + e.contract).toLowerCase();
+      if (!map.has(k)) map.set(k, { id: m.id, dec: Number(parts[0]) || 0, frozen: !!m.frozen });
+    }
+    clobMarkets = map; clobAt.markets = Date.now();
+    return map;
+  }
+
+  // Tous les ordres d'un marché (buyorder = achat du token, sellorder = vente).
+  // Cache 10 s et une seule paire lue à la fois pour éviter le rate-limit WAX.
+  async function loadClobOrders(marketId) {
+    const c = clobCache.get(marketId);
+    if (c && Date.now() - c.at < 10000) return c.orders;
+    if (clobBusy.has(marketId)) return clobBusy.get(marketId);
+    const p = (async () => {
+      const orders = [];
+      try {
+        for (const [table, side] of [['buyorder', 'bid'], ['sellorder', 'ask']]) {
+          let more = true, lower = '', pages = 0;
+          while (more && pages++ < 12) {
+            const j = await getJson(RPC + '/v1/chain/get_table_rows', {
+              method: 'POST', signal: AbortSignal.timeout(12000),
+              body: JSON.stringify({ code: CLOB, scope: String(marketId), table, json: true, limit: 500, lower_bound: lower })
+            });
+            if (!Array.isArray(j.rows)) break;
+            for (const o of j.rows) {
+              const b = parseAsset(o.bid), a = parseAsset(o.ask);
+              const wax = b.sym === 'WAX' ? b : (a.sym === 'WAX' ? a : null);
+              const tok = b.sym === 'WAX' ? a : (a.sym === 'WAX' ? b : null);
+              if (!wax || !tok || !(wax.amount > 0) || !(tok.amount > 0)) continue;
+              orders.push({
+                side, owner: o.account, wax: wax.amount, tok: tok.amount,
+                price: wax.amount / tok.amount, ts: Number(o.timestamp) || 0
+              });
+            }
+            more = !!j.more; lower = j.next_key;
+          }
+        }
+        clobCache.set(marketId, { at: Date.now(), orders });
+        return orders;
+      } catch (_) { return c ? c.orders : []; }
+      finally { clobBusy.delete(marketId); }
+    })();
+    clobBusy.set(marketId, p);
+    return p;
+  }
+
+  // Agrégation par niveau de prix : chaque niveau conserve TOUS ses ordres/wallets.
+  function buildClobBook(orders, symbol, pair, poolId, livePrice) {
+    const groups = { ask: new Map(), bid: new Map() };
+    for (const o of orders) {
+      const key = o.price.toPrecision(9);
+      let g = groups[o.side].get(key);
+      if (!g) { g = { price: o.price, wax: 0, tok: 0, wallets: [] }; groups[o.side].set(key, g); }
+      g.wax += o.wax; g.tok += o.tok;
+      g.wallets.push({ owner: o.owner, wax: Math.round(o.wax * 100) / 100, tok: Math.round(o.tok * 100) / 100, ts: o.ts });
+    }
+    const fmtAmt = (v) => Math.round(v * 100) / 100;
+    const make = (list, side) => {
+      let cum = 0, cumTok = 0;
+      return list.map((g) => {
+        cum += g.wax; cumTok += g.tok;
+        g.wallets.sort((a, b) => b.wax - a.wax);
+        const all = g.wallets.map((w) => ({ ...w, share: g.wax > 0 ? Math.round(w.wax / g.wax * 10000) / 100 : 0 }));
+        return {
+          price: Number(g.price.toPrecision(9)), amount: fmtAmt(side === 'ask' ? g.tok : g.wax),
+          wax: fmtAmt(g.wax), total: fmtAmt(cum), totalTokens: fmtAmt(cumTok),
+          wallets: all.slice(0, 8), all, walletCount: all.length
+        };
+      });
+    };
+    const asks = make([...groups.ask.values()].sort((a, b) => a.price - b.price), 'ask');
+    const bids = make([...groups.bid.values()].sort((a, b) => b.price - a.price), 'bid');
+    const strip = (arr) => arr.map(({ all, ...rest }) => rest);
+    const stripped = { asks: strip(asks), bids: strip(bids) };
+    levelWalletsCache.set(pair, {
+      asks: asks.map((x) => x.all), bids: bids.map((x) => x.all),
+      levels: stripped, at: Date.now()
+    });
+    return {
+      bids: stripped.bids.slice(0, 200), asks: stripped.asks.slice(0, 200),
+      symbol, source: 'alcormarket', poolId,
+      levels: Math.max(bids.length, asks.length), askLevels: asks.length, bidLevels: bids.length,
+      shown: Math.min(200, Math.max(bids.length, asks.length)),
+      walletCount: orders.length, livePrice, at: Date.now()
+    };
+  }
+
+  // Vrai profondeur Alcor AMM (repli si la paire n'a pas de marché Alcor Market).
   // Formule AMM concentrée : A = L*(1/√P0 - 1/√P1), B = L*(√P1 - √P0).
   const DEPTH_LEVELS = 40;      // niveaux affichés de chaque côté
   const TICKS_PER_LEVEL = 5;    // regroupement des ticks (5 * tickSpacing)
@@ -375,33 +484,57 @@
     try { await ready; } catch (_) { return json({ error: 'registre introuvable' }, 500); }
     const path = decodeURIComponent(u.pathname);
     if (path === '/api/state') return json(buildState());
-    // Vrai carnet Alcor de la paire affichée : 40 niveaux par côté, wallets réels.
-    // Un seul pool interrogé à la fois, cache 1 s (une requête/s au plus).
+    // Vrai carnet de la paire affichée : ordres Alcor Market (alcordexmain) si le
+    // marché existe, sinon profondeur AMM. Une seule paire lue à la fois, cache 10 s.
     const lp = path.match(/^\/api\/lp\/(WAXP\/[A-Z]{1,7})$/);
     if (lp) {
       const sym = lp[1].slice(5), info = meta[sym];
       if (!info || sym === 'WAXP') return json({ pair: lp[1], ob: null });
+      const [markets, fallback] = await Promise.all([
+        loadClobMarkets().catch(() => null), Promise.resolve(tickerOf(lp[1]))
+      ]);
+      const market = markets?.get(info.key.toLowerCase());
       const poolInfo = pools.poolByKey?.get(info.key);
-      if (!poolInfo) return json({ pair: lp[1], ob: null });
+      if (!market && !poolInfo) return json({ pair: lp[1], ob: null });
+      const livePrice = fallback?.last || 0;
 
-      // Liste complète d'un palier, demandée par le menu déroulant.
+      const build = async () => {
+        if (market) {
+          const orders = await loadClobOrders(market.id);
+          if (orders.length) return buildClobBook(orders, sym, lp[1], market.id, livePrice);
+        }
+        if (poolInfo) {
+          const [rows, liveRow] = await Promise.all([loadPositions(poolInfo.id), loadPool(poolInfo.id)]);
+          if (rows.length) {
+            const ob = buildDepth(poolInfo, rows, liveRow, lp[1]);
+            ob.symbol = sym; ob.live = !!liveRow; return ob;
+          }
+        }
+        return deriveOrderBook(info.key, livePrice);
+      };
+
+      // Niveaux suivants du carnet (pagination), sans relire les ordres.
       const sideQ = u.searchParams.get('side'), levelQ = Number(u.searchParams.get('level'));
+      const offsetQ = u.searchParams.get('offset');
+      if ((sideQ === 'ask' || sideQ === 'bid') && offsetQ !== null && Number.isInteger(Number(offsetQ))) {
+        let c = levelWalletsCache.get(lp[1]);
+        if (!c) await build();
+        c = levelWalletsCache.get(lp[1]);
+        const all = c?.levels?.[sideQ === 'ask' ? 'asks' : 'bids'] || [];
+        const off = Math.max(0, Number(offsetQ));
+        return json({ pair: lp[1], side: sideQ, offset: off, levels: all.slice(off, off + 200), total: all.length });
+      }
+      // Liste complète d'un palier, demandée par le menu déroulant.
       if ((sideQ === 'ask' || sideQ === 'bid') && Number.isInteger(levelQ) && levelQ >= 0) {
         let c = levelWalletsCache.get(lp[1]);
-        if (!c) {
-          const [rows, liveRow] = await Promise.all([loadPositions(poolInfo.id), loadPool(poolInfo.id)]);
-          if (rows.length) { buildDepth(poolInfo, rows, liveRow, lp[1]); c = levelWalletsCache.get(lp[1]); }
-        }
+        if (!c) await build();
+        c = levelWalletsCache.get(lp[1]);
         const list = c?.[sideQ === 'ask' ? 'asks' : 'bids']?.[levelQ] || [];
         return json({ pair: lp[1], side: sideQ, level: levelQ, wallets: list, count: list.length, at: c?.at || 0 });
       }
 
-      const [rows, liveRow] = await Promise.all([loadPositions(poolInfo.id), loadPool(poolInfo.id)]);
-      const fallback = tickerOf(lp[1]);
-      const ob = rows.length ? buildDepth(poolInfo, rows, liveRow, lp[1])
-                             : deriveOrderBook(info.key, fallback?.last || 0);
-      if (ob) { ob.symbol = sym; ob.live = !!liveRow; }
-      return json({ pair: lp[1], ob, walletCount: rows.length, at: Date.now() });
+      const ob = await build();
+      return json({ pair: lp[1], ob, walletCount: ob?.walletCount || 0, at: Date.now() });
     }
     const m = path.match(/^\/api\/candles\/(WAXP\/[A-Z]{1,7})$/);
     if (m) {

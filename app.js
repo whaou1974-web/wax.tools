@@ -35,6 +35,10 @@ const ADAPTERS_CONFIG = {
 /* ====================== JOURNAL DES MISES À JOUR (public) ======================
    Le plus récent en premier. Texte simple, sans détail technique sensible. */
 const CHANGELOG = [
+  {at: "2026-12-19 09:39", text: "Exchange multi-projets WAX : le carnet affiche désormais les vrais ordres du carnet Alcor Market pour tous les tokens qui possèdent un marché (27 sur 33). Les autres tokens gardent la profondeur reconstituée depuis leurs pools Alcor."},
+  {at: "2026-12-19 09:36", text: "Exchange : chaque ligne du carnet ouvre un menu avec tous les wallets du niveau de prix, le montant de chacun et la date de son ordre."},
+  {at: "2026-12-19 09:30", text: "Exchange : carnet détaillé en 40 niveaux de chaque côté, rafraîchi chaque seconde ; la visualisation propose trois vues de graphiques issues uniquement des relevés réels."},
+  {at: "2026-12-19 09:03", text: "Exchange : les wallets réels des pools Alcor apparaissent au survol de chaque position."},
   {at: "2026-12-19 00:45", text: "Alcor Market (carnet d'ordres) exécutable en choix manuel : jamais présélectionné, carnet relu avant la signature, double confirmation (bêta)."},
   {at: "2026-12-19 00:10", text: "Alcor Market (carnet d'ordres) ajouté en comparaison, y compris dans les chemins à plusieurs étapes. Exécution pas encore activée."},
   {at: "2026-12-18 17:35", text: "WAXP Toolkit : les modules lisent des données publiques (Alcor, Hyperion, AtomicAssets, RPC) ; les sources absentes affichent « — » au lieu d'une valeur inventée."},

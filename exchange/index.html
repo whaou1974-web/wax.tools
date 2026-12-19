@@ -31,6 +31,7 @@
     .wm-owner{font-weight:600;overflow:hidden;text-overflow:ellipsis} .wm-amount{text-align:right;font-variant-numeric:tabular-nums} .wm-share{color:var(--green);text-align:right;font-variant-numeric:tabular-nums}
     .wm-range{grid-column:1/-1;color:var(--dim);font-size:10px}
     .wm-loading{padding:14px 0;color:var(--dim);text-align:center} .wm-more{width:100%;margin-top:8px;padding:7px;border:1px solid var(--line2);border-radius:6px;background:transparent;color:var(--blue);cursor:pointer;font-size:11px}
+    .more-levels td{padding:8px 10px !important} .wm-more-levels{width:100%;padding:7px;border:1px dashed var(--line2);border-radius:6px;background:rgba(124,92,255,.06);color:var(--blue);cursor:pointer;font-size:11px}
   </style>
 </head>
 <body>
@@ -101,7 +102,7 @@
               <table><thead><tr><th>Prix (WAX)</th><th>WAX</th><th>Cumul WAX</th><th>Wallets</th><th></th></tr></thead><tbody id="bids-body"></tbody></table>
             </div>
           </div>
-          <p class="small" style="padding-top:10px">Profondeur reconstituée depuis les <strong>vraies positions Alcor</strong> : centaines de wallets et de niveaux de prix, recalculés à chaque seconde. Survolez une ligne pour voir les wallets de cette position.</p>
+          <p class="small" style="padding-top:10px">Vrais ordres du carnet <strong>Alcor Market</strong> (`alcordexmain`) lorsqu'un marché existe pour la paire, sinon profondeur reconstituée depuis les positions Alcor AMM. Survolez une ligne pour un aperçu, cliquez sur <strong>▼</strong> pour voir tous les wallets de ce niveau.</p>
         </section>
 
         <section class="panel" style="margin-top:16px">
