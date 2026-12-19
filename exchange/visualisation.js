@@ -13,8 +13,8 @@
     const logo = (sym) => { const s = el('span', {class: 'logo', style: 'background:' + colorOf(sym)}); s.textContent = sym.slice(0, 2); return s; };
 
     let state = {projects: [], tickers: []};
-    let filter = 'all', query = '';
-    const candlesCache = {};
+    let filter = 'all', query = '', view = 'spark';
+    const candlesCache = {}; // paire -> vraies bougies OHLC + volume (/api/candles/)
 
     function sparkline(canvas, values) {
       if (!canvas || !values || values.length < 2) return;
@@ -26,6 +26,52 @@
       ctx.strokeStyle = up ? '#20c997' : '#ef4a5a'; ctx.lineWidth = 2 * dpr; ctx.beginPath();
       values.forEach((v, i) => { const x = i / (values.length - 1) * w, y = h - 4 - ((v - min) / span) * (h - 8); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
       ctx.stroke();
+    }
+
+    // Trois vues, toutes basées sur les VRAIES bougies Alcor : aucun prix synthétique.
+    function getViewData(ticker) {
+      const candles = candlesCache[ticker.pair] || [];
+      if (view === 'candles') return candles;
+      const vals = candles.map((c) => Number(c.c) || 0).filter((v) => v > 0);
+      if (view === 'spark-vol') return { vals, vol: candles.map((c) => Number(c.v) || 0) };
+      return vals;
+    }
+    function sparkChart(canvas, ticker) {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width = canvas.clientWidth * dpr, h = canvas.height = canvas.clientHeight * dpr;
+      ctx.clearRect(0, 0, w, h);
+      if (view === 'candles') {
+        const candles = getViewData(ticker);
+        if (candles.length < 2) return;
+        const min = Math.min(...candles.map((c) => Number(c.l)));
+        const max = Math.max(...candles.map((c) => Number(c.h)));
+        const span = (max - min) || 1, step = w / candles.length;
+        const y = (v) => h - 4 - ((v - min) / span) * (h - 8);
+        candles.forEach((c, i) => {
+          const x = i * step + step / 2;
+          const up = Number(c.c) >= Number(c.o);
+          ctx.strokeStyle = ctx.fillStyle = up ? '#20c997' : '#ef4a5a';
+          ctx.lineWidth = Math.max(1, dpr);
+          ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+          const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
+          ctx.fillRect(x - Math.max(1, step / 3), top, Math.max(2, step * 0.66), Math.max(1, bot - top));
+        });
+        return;
+      }
+      const data = getViewData(ticker);
+      const vals = view === 'spark-vol' ? data.vals : data;
+      if (!vals || vals.length < 2) return;
+      sparkline(canvas, vals);
+      if (view === 'spark-vol' && data.vol) {
+        const maxV = Math.max(...data.vol, 1), bw = w / vals.length;
+        ctx.fillStyle = 'rgba(32,201,151,.25)';
+        data.vol.forEach((v, i) => {
+          const bh = (Number(v || 0) / maxV) * (h * 0.3);
+          ctx.fillRect(i * bw, h - bh, Math.max(1, bw - 1), bh);
+        });
+      }
     }
 
     function rows() {
@@ -71,7 +117,7 @@
         const canvas = el('canvas', {class: 'spark'});
         tr.append(el('td', {}, canvas));
         tbody.append(tr);
-        sparkline(canvas, candlesCache['WAXP/' + r.token.symbol]);
+        sparkChart(canvas, t);
       }
 
       const cards = $('cards'); cards.replaceChildren();
@@ -103,8 +149,8 @@
           const pair = 'WAXP/' + toks[i++].token.symbol;
           try {
             const res = await fetch('/api/candles/' + encodeURIComponent(pair)); if (!res.ok) continue;
-            const list = ((await res.json()).candles || []).map((c) => Number(c.c));
-            if (list.length > 1) candlesCache[pair] = list;
+            const list = (await res.json()).candles || [];
+            if (list.length > 1) candlesCache[pair] = list; // vraies bougies OHLC + volume
           } catch (_) { /* ignore */ }
         }
       }));
@@ -123,7 +169,7 @@
           if (document.hidden) return;
           try { const r = await fetch('/api/state', {cache: 'no-store'}); if (!r.ok) return; state = await r.json(); render(); }
           catch (_) { $('live').textContent = 'Reconnexion…'; }
-        }, 60000);
+        }, 1000);
       } catch (e) { $('live').textContent = 'Hors ligne'; }
     }
 
@@ -131,6 +177,13 @@
     document.querySelectorAll('[data-filter]').forEach((btn) => btn.addEventListener('click', () => {
       filter = btn.dataset.filter;
       document.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      render();
+    }));
+    // Vues liées une seule fois (pas dans render(), sinon les écouteurs se multiplient).
+    const viewBtns = document.querySelectorAll('.view-btn');
+    viewBtns.forEach((btn) => btn.addEventListener('click', () => {
+      view = btn.dataset.view;
+      viewBtns.forEach((b) => b.classList.toggle('active', b === btn));
       render();
     }));
     boot();

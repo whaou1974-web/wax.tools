@@ -1,5 +1,7 @@
 // Exchange multi-projets WAX — interface de marché (données réelles, lecture seule).
 // Aucune clé, aucune signature : pour échanger, le bouton renvoie vers l'onglet Swap WAX de wax.tools.
+// CHANGELOG
+// 19/12/2026 09:03 — Carnet Alcor avec wallets réels au survol, graphiques en données réelles et rafraîchissement chaque seconde.
 let state = null;
 let pair = '';
 let interval = '1h';
@@ -97,7 +99,7 @@ function renderHead() {
 
   // Alertes de sécurité : pas de prix, ou autre token du même nom
   const warn = $('warn'); warn.replaceChildren();
-  if (!t.last) warn.append(el('div', { class: 'note', text: 'Aucun prix réel pour ce token : pas de pool Alcor avec au moins 50 WAX de liquidité pour CE contrat. Le contrat du registre est peut-être à corriger ou le token n\'est pas listé sur Alcor.' }));
+  if (!t.last) warn.append(el('div', { class: 'note', text: 'Aucun prix réel pour ce token : pas de pool Alcor avec au moins 10 WAX de liquidité pour CE contrat. Le contrat du registre est peut-être à corriger ou le token n\'est pas listé sur Alcor.' }));
   if (t.dupes && t.dupes.length) warn.append(el('div', { class: 'note', text: 'Attention : d\'autres tokens portent aussi le symbole ' + sym + ' sur Alcor (contrats : ' + t.dupes.join(', ') + '). Vérifie toujours le contrat avant d\'échanger.' }));
 
   const go = $('swap-link');
@@ -106,6 +108,76 @@ function renderHead() {
   $('src-note').textContent = t.last
     ? (t.source === 'releves' ? 'Prix issu des relevés wax.tools (pools Alcor, un relevé toutes les 5 min).' : 'Prix lu directement sur les pools Alcor (pas encore de relevés pour ce token : variation et graphique indisponibles).')
     : '';
+}
+
+// --- Carnet Alcor (indicatif) + wallets réels -------------------------------
+let obRows = [];
+let currentWallets = [];
+let currentPoolId = null;
+
+function fmtCompact(v) {
+  const n = Number(v) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return fmt(n, 2);
+}
+function hideObTooltip() { document.querySelector('.ob-tooltip')?.remove(); }
+function showObTooltip(idx) {
+  const r = obRows[idx]; if (!r) return;
+  hideObTooltip();
+  const wallets = currentWallets;
+  let txt = 'Position ' + r.side + ' : ' + r.price + ' WAX\nTotal indicatif : ' + r.total + ' WAX\n';
+  if (wallets.length) {
+    txt += '\nWallets Alcor (' + wallets.length + ') :\n';
+    for (const w of wallets) txt += '  • ' + w.owner + ' — ' + fmtCompact(w.wax) + ' WAX (' + w.share + '%)\n';
+  } else txt += '\nAucun wallet de liquidité trouvé pour ce pool.\n';
+  if (currentPoolId) txt += '\nPool Alcor #' + currentPoolId;
+  const tip = el('div', { class: 'ob-tooltip' });
+  tip.textContent = txt;              // textContent : aucune donnée externe n'est interprétée comme HTML
+  document.body.append(tip);
+}
+function renderBook(t) {
+  const ob = t && t.ob;
+  const bids = (ob && ob.bids) || [], asks = (ob && ob.asks) || [];
+  obRows = [];
+  const max = Math.max(1, ...bids.map((x) => x.total), ...asks.map((x) => x.total));
+  const fill = (tbody, list, side) => {
+    tbody.replaceChildren();
+    if (!list.length) { tbody.append(el('tr', {}, el('td', { colspan: '3', class: 'empty', text: 'Carnet indisponible' }))); return; }
+    for (const x of (side === 'ask' ? [...list].reverse() : list)) {
+      const idx = obRows.length;
+      obRows.push({ side: side === 'ask' ? 'vente' : 'achat', price: fmtPx(x.price), total: fmt(x.total, 2) });
+      const tr = el('tr', { class: side === 'ask' ? 'ask' : 'bid' });
+      tr.addEventListener('mouseenter', () => showObTooltip(idx));
+      tr.addEventListener('mouseleave', hideObTooltip);
+      const depth = el('div', { class: 'depth ' + (side === 'ask' ? 'a' : 'b') });
+      depth.style.width = Math.min(100, (Number(x.total) || 0) / max * 100) + '%';
+      tr.append(el('td', { class: 'price', text: fmtPx(x.price) }), el('td', { text: fmt(x.total, 2) }),
+        el('td', {}, document.createTextNode(fmt(x.total, 2)), depth));
+      tbody.append(tr);
+    }
+  };
+  fill($('asks-body'), asks, 'ask');
+  fill($('bids-body'), bids, 'bid');
+  if (bids.length && asks.length) {
+    const mid = (bids[0].price + asks[0].price) / 2;
+    $('spread-label').textContent = 'Spread ' + fmt((asks[0].price - bids[0].price) / mid * 100, 3) + '%';
+    $('mid-price').textContent = fmtPx(mid);
+  } else {
+    $('spread-label').textContent = 'Spread —';
+    $('mid-price').textContent = '—';
+  }
+}
+async function refreshBook() {
+  if (!pair) return;
+  const t = tickerOf(pair); if (!t) return;
+  try {
+    const lp = await api('/api/lp/' + encodeURIComponent(pair));
+    currentWallets = Array.isArray(lp.wallets) ? lp.wallets : [];
+    currentPoolId = lp.poolId || null;
+  } catch (_) { currentWallets = []; currentPoolId = null; }
+  renderBook(t);
 }
 
 // --- Graphique ------------------------------------------------------------
@@ -154,7 +226,7 @@ async function refreshChart() {
   catch (_) { candleData = []; }
   drawChart(candleData);
 }
-async function refreshAll() { renderHead(); renderProjects(); await refreshChart(); }
+async function refreshAll() { renderHead(); renderProjects(); await Promise.all([refreshChart(), refreshBook()]); }
 function select(p) { pair = p; refreshAll(); }
 
 function renderStatus() {
@@ -183,11 +255,14 @@ async function boot() {
     renderStatus();
     pair = 'WAXP/' + state.projects[0].tokens[0].symbol;
     await refreshAll();
+    // Rafraîchissement chaque seconde : wallets/positions et graphique réel.
     setInterval(async () => {
       if (document.hidden) return;
-      try { state = await api('/api/state'); renderStatus(); renderHead(); renderProjects(); await refreshChart(); }
-      catch (_) { $('live-label').textContent = 'Reconnexion…'; }
-    }, 60000);
+      try {
+        state = await api('/api/state'); renderStatus(); renderHead(); renderProjects();
+        await Promise.all([refreshChart(), refreshBook()]);
+      } catch (_) { $('live-label').textContent = 'Reconnexion…'; }
+    }, 1000);
   } catch (e) {
     $('live-label').textContent = 'Hors ligne';
     $('project-list').replaceChildren(el('div', { class: 'empty', text: 'Impossible de charger les projets.' }));

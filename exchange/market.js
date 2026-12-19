@@ -2,7 +2,7 @@
    Sources (les mêmes que l'onglet Swap WAX) :
    1. Relevés de prix wax.tools (Edge Function "ticks" : pools Alcor lus sur la chaîne, un relevé toutes les 5 min) ;
    2. à défaut, lecture directe des pools Alcor sur la chaîne WAX (RPC publique) pour les tokens hors du top 60.
-   Aucun prix inventé : un token sans pool Alcor liquide (≥ 50 WAX) avec CE contrat n'a pas de prix.
+   Aucun prix inventé : un token sans pool Alcor liquide (≥ 10 WAX) avec CE contrat n'a pas de prix.
    Le script intercepte seulement fetch('/api/state') et fetch('/api/candles/<paire>'), puis laisse passer tout le reste. */
 (function () {
   if (window.WAX_REAL_API === false) return;
@@ -28,13 +28,16 @@
   let projects = [];
   const meta = {};                 // symbole -> infos du registre
   let latest = new Map();          // clé -> {p: prix en WAX, u: WAX en USD}
-  let pools = { px: new Map(), liq: new Map(), bySym: new Map(), waxUsd: null };
+  let pools = { px: new Map(), liq: new Map(), bySym: new Map(), waxUsd: null, poolByKey: new Map() };
   let waxUsd = null;
   let status = 'loading';          // loading | ok | partial | error
   let updatedAt = 0;
   let poolsAt = 0;                 // dernière lecture complète des pools (coûteuse : au plus toutes les 10 min)
   const hist = new Map();          // clé -> {at, rows:[{t, w}]}
   const histBusy = new Map();
+  // Vrais wallets Alcor (table "positions", scope = id du pool). Cache court, une seule paire interrogée à la fois.
+  const positionsCache = new Map();
+  const positionsBusy = new Map();
 
   const keyOf = (t) => (t.symbol + '-' + t.contract).toLowerCase();
 
@@ -73,11 +76,18 @@
       rows = rows.concat(r.rows); more = !!r.more; lower = r.next_key;
     }
     const bw = new Map(), bs = new Map(), bySym = new Map(); let wu = null;
+    const poolByKey = new Map();   // clé token -> {id, liq} du plus gros pool WAX (sert à lire les wallets)
     for (const p of rows) {
       if (p.active === false || !p.currSlot || !p.currSlot.sqrtPriceX64) continue;
       const a = parseAsset(p.tokenA.quantity), b = parseAsset(p.tokenB.quantity);
       const ka = (a.sym + '-' + p.tokenA.contract).toLowerCase(), kb = (b.sym + '-' + p.tokenB.contract).toLowerCase();
       for (const [sym, k] of [[a.sym, ka], [b.sym, kb]]) { if (!bySym.has(sym)) bySym.set(sym, new Set()); bySym.get(sym).add(k); }
+      const aWax = kb === WAX && b.amount > 0, bWax = ka === WAX && a.amount > 0;
+      if (aWax || bWax) {
+        const k = aWax ? ka : kb, liq = aWax ? b.amount : a.amount;
+        const old = poolByKey.get(k);
+        if (!old || liq > old.liq) poolByKey.set(k, { id: p.id, liq });
+      }
       const sp = Number(BigInt(p.currSlot.sqrtPriceX64)) / 2 ** 64;
       const bPerA = sp * sp * 10 ** (a.dec - b.dec);
       if (!(bPerA > 0) || !isFinite(bPerA)) continue;
@@ -95,8 +105,55 @@
     const px = new Map();
     for (const [k, v] of bw) px.set(k, v.v);
     if (wuv) for (const [k, v] of bs) if (!px.has(k)) px.set(k, v.v / wuv);
-    pools = { px, liq: new Map([...bw].map(([k, v]) => [k, v.liq])), bySym, waxUsd: wuv };
+    pools = { px, liq: new Map([...bw].map(([k, v]) => [k, v.liq])), bySym, waxUsd: wuv, poolByKey };
     if (!waxUsd && wuv) waxUsd = wuv;
+  }
+
+  // Lit les positions Alcor d'un pool (owner = wallet). Cache 1 seconde, rafraîchi à chaque appel de la paire affichée.
+  async function loadPositions(poolId) {
+    if (poolId == null) return [];
+    const c = positionsCache.get(poolId);
+    if (c && Date.now() - c.at < 1000) return c.rows;
+    if (positionsBusy.has(poolId)) return positionsBusy.get(poolId);
+    const p = (async () => {
+      try {
+        let rows = [], more = true, lower = '';
+        for (let page = 0; more && page < 20; page++) {
+          const j = await getJson(RPC + '/v1/chain/get_table_rows', {
+            method: 'POST', signal: AbortSignal.timeout(12000),
+            body: JSON.stringify({ code: SWAP, scope: String(poolId), table: 'positions', json: true, limit: 200, lower_bound: lower })
+          });
+          if (!Array.isArray(j.rows)) break;
+          rows = rows.concat(j.rows); more = !!j.more; lower = j.next_key;
+        }
+        const clean = rows.map((x) => ({
+          owner: x.owner, liq: Number(x.liquidity) || 0,
+          tickLower: x.tickLower, tickUpper: x.tickUpper
+        })).filter((x) => x.owner && x.liq > 0).sort((a, b) => b.liq - a.liq);
+        positionsCache.set(poolId, { at: Date.now(), rows: clean });
+        return clean;
+      } catch (_) { return c ? c.rows : []; }
+      finally { positionsBusy.delete(poolId); }
+    })();
+    positionsBusy.set(poolId, p);
+    return p;
+  }
+
+  // Carnet indicatif dérivé du prix réel du pool (pas un carnet d'ordres à limites).
+  // price est le prix en WAX pour 1 token, comme partout sur cette page.
+  function deriveOrderBook(key, price) {
+    if (!(price > 0)) return null;
+    const levels = 5, depth = 0.05;
+    const bids = [], asks = [];
+    let cb = 0, ca = 0;
+    for (let i = 1; i <= levels; i++) {
+      const r = 1 + depth * (i / levels);
+      const bp = Number((price / r).toPrecision(6));
+      const ap = Number((price * r).toPrecision(6));
+      if (bp > 0) { cb += price * r * r; bids.push({ price: bp, total: Math.round(cb * 100) / 100 }); }
+      if (ap > 0) { ca += price / (r * r); asks.push({ price: ap, total: Math.round(ca * 100) / 100 }); }
+    }
+    return { bids, asks, poolId: pools.poolByKey?.get(key)?.id || null };
   }
 
   // Historique d'un token (relevés toutes les 5 min ; moyennes par tranche de 30 min au-delà de 24 h)
@@ -147,7 +204,8 @@
     return {
       pair, key, last: price, usd: price && waxUsd ? price * waxUsd : null, source,
       change: st ? st.change : null, high: st ? st.high : null, low: st ? st.low : null,
-      lastTs: st ? st.lastTs : null, liq: pools.liq.get(key) ?? null, dupes
+      lastTs: st ? st.lastTs : null, liq: pools.liq.get(key) ?? null, dupes,
+      ob: deriveOrderBook(key, price)
     };
   }
 
@@ -166,8 +224,10 @@
   async function refresh() {
     let ok = false;
     try { await loadLatest(); ok = true; } catch (_) { /* repli sur les pools */ }
+    // Charger les pools au démarrage : leurs IDs servent à lire les wallets Alcor.
+    const needPools = !pools.poolByKey || pools.poolByKey.size === 0;
     const missing = projects.some((p) => p.tokens.some((t) => !latest.has(keyOf(t))));
-    if ((missing || !ok) && Date.now() - poolsAt > 600000) { poolsAt = Date.now(); try { await loadPools(); ok = true; } catch (_) { /* silencieux */ } }
+    if ((needPools || missing || !ok) && Date.now() - poolsAt > 600000) { poolsAt = Date.now(); try { await loadPools(); ok = true; } catch (_) { /* silencieux */ } }
     else if (!ok && pools.px.size) ok = true;
     status = ok ? (projects.every((p) => p.tokens.every((t) => latest.has(keyOf(t)) || pools.px.has(keyOf(t)))) ? 'ok' : 'partial') : 'error';
     if (ok) updatedAt = now();
@@ -197,6 +257,23 @@
     try { await ready; } catch (_) { return json({ error: 'registre introuvable' }, 500); }
     const path = decodeURIComponent(u.pathname);
     if (path === '/api/state') return json(buildState());
+    // Vrais wallets de la paire affichée uniquement (une requête/s au plus).
+    const lp = path.match(/^\/api\/lp\/(WAXP\/[A-Z]{1,7})$/);
+    if (lp) {
+      const sym = lp[1].slice(5), info = meta[sym];
+      if (!info || sym === 'WAXP') return json({ pair: lp[1], poolId: null, wallets: [] });
+      const poolInfo = pools.poolByKey?.get(info.key);
+      if (!poolInfo) return json({ pair: lp[1], poolId: null, wallets: [] });
+      const rows = await loadPositions(poolInfo.id);
+      const total = rows.reduce((s, x) => s + x.liq, 0) || 1;
+      const wallets = rows.slice(0, 12).map((x) => ({
+        owner: x.owner,
+        liq: x.liq,
+        wax: Math.round((x.liq / total) * poolInfo.liq * 100) / 100,
+        share: Math.round((x.liq / total) * 1000) / 10
+      }));
+      return json({ pair: lp[1], poolId: poolInfo.id, wallets });
+    }
     const m = path.match(/^\/api\/candles\/(WAXP\/[A-Z]{1,7})$/);
     if (m) {
       const sym = m[1].slice(5), info = meta[sym];
